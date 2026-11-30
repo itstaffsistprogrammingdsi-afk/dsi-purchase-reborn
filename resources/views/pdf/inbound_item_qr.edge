@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ title }}</title>
+
+    <style>
+      @page {
+        size: 86mm 23mm;
+        margin: 0;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: #111827;
+        background: #ffffff;
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
+      .page {
+        width: 86mm;
+        height: 23mm;
+        page-break-after: always;
+      }
+
+      .page:last-child {
+        page-break-after: auto;
+      }
+
+      .sheet {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: row;
+      }
+
+      .label {
+        width: 43mm;
+        height: 23mm;
+        display: flex;
+        align-items: stretch;
+        padding: 1.2mm 1.6mm;
+        border-right: 0.25mm dashed #cbd5e1;
+        overflow: hidden;
+      }
+
+      .label:last-child {
+        border-right: none;
+      }
+
+      .qr-wrap {
+        width: 18mm;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 18mm;
+      }
+
+      .qr {
+        width: 16mm;
+        height: 16mm;
+        display: block;
+      }
+
+      .content {
+        flex: 1;
+        min-width: 0;
+        padding-left: 1.2mm;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.4mm;
+      }
+
+      .product-name,
+      .meta-line {
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .product-name {
+        font-size: 7pt;
+        line-height: 1.1;
+        font-weight: 700;
+      }
+
+      .meta-line {
+        font-size: 6pt;
+        line-height: 1.1;
+        font-weight: 600;
+      }
+
+      .fallback {
+        width: 43mm;
+        height: 23mm;
+      }
+    </style>
+  </head>
+  <body>
+    @each((page, pageIndex) in pages)
+      <section class="page">
+        <div class="sheet">
+          @each((label) in page)
+            <article class="label">
+              <div class="qr-wrap">
+                <img class="qr" src="{{ label.qrDataUrl }}" alt="{{ label.value }}" />
+              </div>
+              <div class="content">
+                <p class="product-name">{{ label.productName }}</p>
+                <p class="meta-line">{{ label.categoryCode }}</p>
+                <p class="meta-line">{{ label.batchNumber }}</p>
+                <p class="meta-line">{{ label.productCode }}</p>
+              </div>
+            </article>
+          @endeach
+          @if(page.length === 1)
+            <article class="fallback"></article>
+          @endif
+        </div>
+      </section>
+    @endeach
+  </body>
+</html>

@@ -1,0 +1,51 @@
+# Dependencies and AdonisJS build
+node_modules
+build
+tmp
+
+# Secrets
+.env
+.env.local
+.env.production.local
+.env.development.local
+
+# Frontend assets compiled code
+public/assets
+
+# Build tools specific
+npm-debug.log
+yarn-error.log
+
+# Editors specific
+.fleet
+.idea
+.vscode
+
+# Platform specific
+.DS_Store
+
+storage
+
+commits-bulan-ini.md
+
+database/import/*
+# Internal APK artifacts (served by the app, not committed)
+public/downloads/*.apk
+
+# Runtime uploads and generated product images
+uploads
+products
+
+# Internal Android artifacts and local machine config
+mobile/dist
+mobile/android/local.properties
+mobile/android/.gradle
+mobile/android/build
+mobile/android/app/build
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Cloud credentials
+.aws

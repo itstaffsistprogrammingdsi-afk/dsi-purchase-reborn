@@ -1,0 +1,9 @@
+/var/log/dsi-purchase/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}

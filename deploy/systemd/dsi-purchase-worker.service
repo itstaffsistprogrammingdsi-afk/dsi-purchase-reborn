@@ -1,0 +1,23 @@
+[Unit]
+Description=DSI Purchase AI worker
+After=network.target postgresql.service
+Wants=postgresql.service dsi-purchase-web.service
+
+[Service]
+Type=simple
+User=dsi
+Group=www-data
+WorkingDirectory=/var/www/dsi-purchase/build
+EnvironmentFile=/etc/dsi-purchase/app.env
+ExecStart=/usr/bin/node bin/worker.js
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/dsi-purchase /var/log/dsi-purchase
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

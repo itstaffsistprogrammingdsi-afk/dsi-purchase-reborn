@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ title }}</title>
+
+    <style>
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+
+      :root {
+        --text: #111827;
+        --muted: #6b7280;
+        --border: #d1d5db;
+        --surface: #ffffff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--text);
+        background: var(--surface);
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
+      .sheet {
+        width: 100%;
+        min-height: 273mm;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .label {
+        width: 110mm;
+        padding: 12mm;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface);
+        text-align: center;
+      }
+
+      .title {
+        margin: 0 0 4px;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .subtitle {
+        margin: 0 0 12px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .qr {
+        width: 72mm;
+        height: 72mm;
+        display: block;
+        margin: 0 auto 12px;
+      }
+
+      .code {
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.5;
+        word-break: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <section class="sheet">
+      <article class="label">
+        <h1 class="title">{{ title }}</h1>
+        <p class="subtitle">{{ pageMeta }}</p>
+        <img class="qr" src="{{ qrDataUrl }}" alt="{{ qrValue }}" />
+        <div class="code">{{ qrValue }}</div>
+      </article>
+    </section>
+  </body>
+</html>

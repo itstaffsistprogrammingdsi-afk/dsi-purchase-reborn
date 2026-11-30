@@ -1,0 +1,9 @@
+{
+  "extends": "@adonisjs/tsconfig/tsconfig.app.json",
+  "references": [{ "path": "./tsconfig.inertia.json" }],
+  "compilerOptions": {
+    "rootDir": "./",
+    "outDir": "./build"
+  },
+  "exclude": ["./inertia/**/*", "mobile", "node_modules", "build", "vitest.config.ts"]
+}

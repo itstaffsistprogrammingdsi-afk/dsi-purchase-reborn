@@ -1,0 +1,599 @@
+import AiPurchaseItem from '#models/ai_purchase_item'
+import Image from '#models/image'
+import Product from '#models/product'
+import PurchaseBatch from '#models/purchase_batch'
+import PurchasePayment from '#models/purchase_payment'
+import Supplier from '#models/supplier'
+import SupplierPurchase from '#models/supplier_purchase'
+import SupplierPurchaseAttachment from '#models/supplier_purchase_attachment'
+import PurchasePolicy from '#policies/purchase_policy'
+import { ImageService } from '#services/image_service'
+import { SupplierPurchaseAttachmentService } from '#services/supplier_purchase_attachment_service'
+import {
+  SupplierPurchaseService,
+  assertPaymentWithinTotal,
+  assertReplacementPaymentWithinTotal,
+  normalizePaymentAmount,
+} from '#services/supplier_purchase_service'
+import { ImageOwnerType } from '#types/enum.type'
+import { PaymentMethod } from '#types/enum.type'
+import {
+  createAiPurchaseItemValidator,
+  createAiPurchaseValidator,
+  createSupplierPurchasePaymentValidator,
+  configureAiPurchaseDetailDestinationValidator,
+  updateAiPurchaseItemValidator,
+  saveAiPurchaseItemMeasurementValidator,
+  updateSupplierPurchaseAdditionalInfoValidator,
+} from '#validators/ai_purchase'
+import type { HttpContext } from '@adonisjs/core/http'
+import db from '@adonisjs/lucid/services/db'
+import { DateTime } from 'luxon'
+
+export default class AiPurchasesController {
+  async purchasesIndex({ inertia, request, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    const page = request.input('page', 1)
+    const purchases = await SupplierPurchase.query()
+      .preload('supplier')
+      .preload('batch')
+      .orderBy('createdAt', 'desc')
+      .paginate(page, 20)
+    return inertia.render('purchase-canonical/index', { purchases })
+  }
+
+  async index({ inertia, params, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    const purchaseModel = params.id ? await this.getPurchase(params.id) : null
+    const batchModels = await PurchaseBatch.query().orderBy('createdAt', 'desc').limit(50)
+    const purchase = purchaseModel?.serialize() ?? null
+    const batches = batchModels.map((batch) => batch.serialize())
+    return inertia.render('purchase-ai/index', { purchase, batches })
+  }
+
+  async list({ request, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    const page = request.input('page', 1)
+    return SupplierPurchase.query()
+      .preload('supplier')
+      .preload('batch')
+      .orderBy('createdAt', 'desc')
+      .paginate(page, 20)
+  }
+
+  async create({ request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const payload = await createAiPurchaseValidator.validate(request.all())
+    if (!payload.supplierId && !payload.supplierName) {
+      return response.badRequest({ message: 'Pilih supplier atau isi nama toko.' })
+    }
+
+    const purchase = await db.transaction(async (trx) => {
+      let supplierId = payload.supplierId
+      if (!supplierId && payload.supplierName) {
+        const existing = await Supplier.query({ client: trx })
+          .whereILike('name', payload.supplierName)
+          .first()
+        const supplier =
+          existing ??
+          (await Supplier.create(
+            {
+              name: payload.supplierName,
+              code: `SUP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+              currency: payload.currency,
+            },
+            { client: trx }
+          ))
+        supplierId = supplier.id
+      }
+
+      if (payload.purchaseBatchId) {
+        const batch = await PurchaseBatch.query({ client: trx })
+          .where('id', payload.purchaseBatchId)
+          .where('purchaseType', payload.purchaseType)
+          .first()
+        if (!batch) throw new Error('Keberangkatan tidak sesuai dengan tipe pembelian')
+      }
+
+      return SupplierPurchase.create(
+        {
+          internalNumber: SupplierPurchaseService.generateInternalNumber(),
+          purchaseType: payload.purchaseType,
+          purchaseBatchId: payload.purchaseBatchId,
+          supplierId: supplierId!,
+          supplierInvoiceNumber: payload.supplierInvoiceNumber,
+          invoiceDate: payload.invoiceDate ? DateTime.fromJSDate(payload.invoiceDate) : null,
+          currency: payload.currency.toUpperCase(),
+          exchangeRate: payload.exchangeRate,
+          dueDate: payload.dueDate ? DateTime.fromJSDate(payload.dueDate) : null,
+          status: 'draft',
+          inputMethod: 'ai',
+          totalAmount: 0,
+          totalPaid: 0,
+        },
+        { client: trx }
+      )
+    })
+
+    return response.created(purchase)
+  }
+
+  async update({ params, request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const purchase = await SupplierPurchase.findOrFail(params.id)
+    if (purchase.status !== 'draft') return response.conflict({ message: 'Pembelian sudah final.' })
+    const payload = await createAiPurchaseValidator.validate(request.all())
+    if (!payload.supplierId) return response.badRequest({ message: 'Supplier wajib dipilih.' })
+    if (payload.purchaseBatchId) {
+      const batch = await PurchaseBatch.query()
+        .where('id', payload.purchaseBatchId)
+        .where('purchaseType', payload.purchaseType)
+        .first()
+      if (!batch) {
+        return response.badRequest({ message: 'Keberangkatan tidak sesuai dengan tipe pembelian.' })
+      }
+    }
+    purchase.merge({
+      purchaseType: payload.purchaseType,
+      purchaseBatchId: payload.purchaseBatchId,
+      supplierId: payload.supplierId,
+      supplierInvoiceNumber: payload.supplierInvoiceNumber,
+      invoiceDate: payload.invoiceDate ? DateTime.fromJSDate(payload.invoiceDate) : null,
+      currency: payload.currency.toUpperCase(),
+      exchangeRate: payload.exchangeRate,
+      dueDate: payload.dueDate ? DateTime.fromJSDate(payload.dueDate) : null,
+    })
+    await purchase.save()
+    return purchase
+  }
+
+  async show({ params, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    return this.getPurchase(params.id)
+  }
+
+  async updateAdditionalInfo({ params, request, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const purchase = await SupplierPurchase.findOrFail(params.id)
+    const payload = await updateSupplierPurchaseAdditionalInfoValidator.validate(request.all())
+
+    purchase.additionalNote = payload.additionalNote || null
+    await purchase.save()
+
+    return purchase
+  }
+
+  async storeAttachment({ params, request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const purchase = await SupplierPurchase.findOrFail(params.id)
+    const attachmentCount = await SupplierPurchaseAttachment.query()
+      .where('supplierPurchaseId', purchase.id)
+      .count('* as total')
+
+    if (Number(attachmentCount[0].$extras.total) >= 10) {
+      return response.badRequest({ message: 'Maksimal 10 lampiran per pembelian.' })
+    }
+
+    const file = request.file('file', {
+      size: '10mb',
+      extnames: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt'],
+    })
+
+    if (!file?.isValid) {
+      return response.badRequest({
+        message: 'Lampiran wajib berupa gambar, PDF, Office, CSV, atau TXT maksimal 10 MB.',
+      })
+    }
+
+    const attachment = await SupplierPurchaseAttachmentService.save(file, purchase.id)
+    return response.created(attachment)
+  }
+
+  async deleteAttachment({ params, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const attachment = await SupplierPurchaseAttachment.query()
+      .where('id', params.attachmentId)
+      .where('supplierPurchaseId', params.id)
+      .firstOrFail()
+
+    await SupplierPurchaseAttachmentService.delete(attachment)
+    return response.ok({ message: 'Lampiran dihapus' })
+  }
+
+  async storeItem({ params, request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const purchase = await SupplierPurchase.findOrFail(params.id)
+    if (purchase.status !== 'draft') return response.conflict({ message: 'Pembelian sudah final.' })
+
+    const payload = await createAiPurchaseItemValidator.validate(request.all())
+    const imageOptions = { size: '10mb', extnames: ['jpg', 'jpeg', 'png', 'webp'] }
+    const files = {
+      front: request.file('frontImage', imageOptions),
+      side: request.file('sideImage', imageOptions),
+      back: request.file('backImage', imageOptions),
+      left: request.file('leftImage', imageOptions),
+      top: request.file('topImage', imageOptions),
+      bottom: request.file('bottomImage', imageOptions),
+    }
+
+    if (!files.front?.isValid || !files.side?.isValid) {
+      return response.badRequest({
+        message:
+          'Foto depan dan kanan wajib berupa JPG, PNG, atau WebP maksimal 10 MB. Sisi lain boleh ditambahkan.',
+      })
+    }
+    if (Object.values(files).some((file) => file && !file.isValid)) {
+      return response.badRequest({
+        message: 'Semua foto harus berupa JPG, PNG, atau WebP maksimal 10 MB.',
+      })
+    }
+
+    const item = await AiPurchaseItem.create({
+      supplierPurchaseId: purchase.id,
+      qty: payload.qty,
+      pricePerUnit: payload.pricePerUnit,
+      status: 'pending',
+      attemptCount: 0,
+    })
+
+    const savedImages: Image[] = []
+    try {
+      const [frontImage, sideImage, backImage, leftImage, topImage, bottomImage] =
+        await Promise.all([
+          ImageService.saveOwnedImage(
+            files.front!,
+            ImageOwnerType.ai_purchase_item,
+            item.id,
+            'front'
+          ),
+          ImageService.saveOwnedImage(
+            files.side!,
+            ImageOwnerType.ai_purchase_item,
+            item.id,
+            'side'
+          ),
+          files.back
+            ? ImageService.saveOwnedImage(
+                files.back,
+                ImageOwnerType.ai_purchase_item,
+                item.id,
+                'other'
+              )
+            : null,
+          files.left
+            ? ImageService.saveOwnedImage(
+                files.left,
+                ImageOwnerType.ai_purchase_item,
+                item.id,
+                'other'
+              )
+            : null,
+          files.top
+            ? ImageService.saveOwnedImage(
+                files.top,
+                ImageOwnerType.ai_purchase_item,
+                item.id,
+                'other'
+              )
+            : null,
+          files.bottom
+            ? ImageService.saveOwnedImage(
+                files.bottom,
+                ImageOwnerType.ai_purchase_item,
+                item.id,
+                'other'
+              )
+            : null,
+        ])
+      savedImages.push(
+        ...[frontImage, sideImage, backImage, leftImage, topImage, bottomImage].filter(
+          (image): image is Image => Boolean(image)
+        )
+      )
+      item.merge({
+        frontImageId: frontImage.id,
+        sideImageId: sideImage.id,
+        backImageId: backImage?.id ?? null,
+        leftImageId: leftImage?.id ?? null,
+        topImageId: topImage?.id ?? null,
+        bottomImageId: bottomImage?.id ?? null,
+      })
+      await item.save()
+      await SupplierPurchaseService.refreshDraftTotal(purchase.id)
+      return response.created(await this.getItem(item.id))
+    } catch (error) {
+      await Promise.all(savedImages.map((image) => ImageService.delete(image)))
+      await item.delete()
+      throw error
+    }
+  }
+
+  async updateItem({ params, request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const item = await AiPurchaseItem.findOrFail(params.itemId)
+    const purchase = await SupplierPurchase.findOrFail(item.supplierPurchaseId)
+    if (purchase.status !== 'draft') return response.conflict({ message: 'Pembelian sudah final.' })
+    const payload = await updateAiPurchaseItemValidator.validate(request.all())
+    item.merge(payload)
+    await item.save()
+    await SupplierPurchaseService.refreshDraftTotal(purchase.id)
+    return this.getItem(item.id)
+  }
+
+  async saveItemMeasurement({ params, request, response, bouncer, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const item = await AiPurchaseItem.findOrFail(params.itemId)
+    const purchase = await SupplierPurchase.findOrFail(item.supplierPurchaseId)
+    if (purchase.status !== 'draft') return response.conflict({ message: 'Pembelian sudah final.' })
+    const payload = await saveAiPurchaseItemMeasurementValidator.validate(request.all())
+    if (
+      ![payload.lengthCm, payload.widthCm, payload.heightCm].some(
+        (value) => typeof value === 'number' && value > 0
+      )
+    ) {
+      return response.badRequest({ message: 'Isi minimal satu dimensi hasil pengukuran.' })
+    }
+
+    item.measurement = {
+      ...payload,
+      measuredAt: payload.measuredAt ?? new Date().toISOString(),
+      measuredBy: auth.user?.fullName ?? auth.user?.username,
+    }
+    await item.save()
+    return this.getItem(item.id)
+  }
+
+  async retryItem({ params, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const item = await AiPurchaseItem.findOrFail(params.itemId)
+    item.merge({ status: 'pending', attemptCount: 0, errorMessage: null, nextAttemptAt: null })
+    await item.save()
+    return item
+  }
+
+  async deleteItem({ params, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const item = await this.getItem(params.itemId)
+    const purchase = await SupplierPurchase.findOrFail(item.supplierPurchaseId)
+    if (purchase.status !== 'draft') throw new Error('Pembelian sudah final')
+    await Promise.all(
+      (
+        [
+          item.frontImage,
+          item.sideImage,
+          item.backImage,
+          item.leftImage,
+          item.topImage,
+          item.bottomImage,
+        ].filter(Boolean) as unknown as Image[]
+      ).map((image) => ImageService.delete(image))
+    )
+    await item.delete()
+    await SupplierPurchaseService.refreshDraftTotal(purchase.id)
+    return { message: 'Produk dihapus' }
+  }
+
+  async candidates({ params, request, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    const item = await AiPurchaseItem.findOrFail(params.itemId)
+    const prediction = item.editedResult ?? item.aiResult
+    const name = String(request.input('name', prediction?.name ?? '')).trim()
+    if (!name) return []
+    const ignoredWords = new Set([
+      'bentuk',
+      'warna',
+      'produk',
+      'barang',
+      'ukuran',
+      'dengan',
+      'untuk',
+    ])
+    const words = name
+      .split(/\s+/)
+      .map((word) => word.replace(/[^\p{L}\p{N}-]/gu, ''))
+      .filter((word) => word.length > 2 && !ignoredWords.has(word.toLowerCase()))
+      .slice(0, 6)
+    const query = Product.query()
+      .preload('mainImage')
+      .preload('frontImage')
+      .preload('sideImage')
+      .preload('category')
+      .preload('unit')
+      .limit(5)
+    query.where((scope) => {
+      scope.whereILike('name', `%${name}%`)
+      for (const word of words) scope.orWhereILike('name', `%${word}%`)
+    })
+    const scoreParts = [
+      'case when lower(name) = lower(?) then 1000 when name ilike ? then 500 else 0 end',
+      ...words.map(() => 'case when name ilike ? then 10 else 0 end'),
+    ]
+    const scoreBindings: Array<string> = [name, `%${name}%`, ...words.map((word) => `%${word}%`)]
+    if (prediction?.categoryId) {
+      scoreParts.push('case when category_id = ? then 3 else 0 end')
+      scoreBindings.push(String(prediction.categoryId))
+    }
+    if (prediction?.typeId) {
+      scoreParts.push('case when type_id = ? then 2 else 0 end')
+      scoreBindings.push(String(prediction.typeId))
+    }
+    query.orderByRaw(`(${scoreParts.join(' + ')}) desc, name asc`, scoreBindings)
+    return query
+  }
+
+  async addPayment({ params, request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    let purchase = await SupplierPurchase.findOrFail(params.id)
+    if (purchase.status === 'cancelled') {
+      return response.badRequest({
+        message: 'Pembayaran tidak dapat diubah pada pembelian yang dibatalkan.',
+      })
+    }
+    purchase = await SupplierPurchaseService.refreshDraftTotal(purchase.id)
+    const payload = await createSupplierPurchasePaymentValidator.validate(request.all())
+    const sameCurrency = payload.currency.toUpperCase() === purchase.currency.toUpperCase()
+    let baseAmount: number
+    try {
+      baseAmount = normalizePaymentAmount(payload.amount, sameCurrency, payload.exchangeRate)
+      assertPaymentWithinTotal(Number(purchase.totalAmount), Number(purchase.totalPaid), baseAmount)
+    } catch (error) {
+      return response.badRequest({
+        message: error instanceof Error ? error.message : 'Pembayaran tidak valid',
+      })
+    }
+
+    await PurchasePayment.create({
+      paymentNumber: `PAY/${purchase.internalNumber.replaceAll('/', '-')}/${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
+      supplierPurchaseId: purchase.id,
+      paymentDate: DateTime.fromJSDate(payload.paymentDate),
+      method: payload.method as PaymentMethod,
+      currency: payload.currency.toUpperCase(),
+      exchangeRate: payload.exchangeRate,
+      amount: payload.amount,
+      baseAmount,
+      notes: payload.notes,
+    })
+    await SupplierPurchaseService.refreshTotals(purchase.id)
+    return response.created({ message: 'Pembayaran tersimpan' })
+  }
+
+  async updatePayment({ params, request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    let purchase = await SupplierPurchase.findOrFail(params.id)
+    if (purchase.status === 'cancelled') {
+      return response.badRequest({
+        message: 'Pembayaran tidak dapat diubah pada pembelian yang dibatalkan.',
+      })
+    }
+    purchase = await SupplierPurchaseService.refreshDraftTotal(purchase.id)
+    const payment = await PurchasePayment.query()
+      .where('id', params.paymentId)
+      .where('supplierPurchaseId', purchase.id)
+      .firstOrFail()
+    const payload = await createSupplierPurchasePaymentValidator.validate(request.all())
+    const sameCurrency = payload.currency.toUpperCase() === purchase.currency.toUpperCase()
+    let baseAmount: number
+    try {
+      baseAmount = normalizePaymentAmount(payload.amount, sameCurrency, payload.exchangeRate)
+      const previousBaseAmount = Number(payment.baseAmount ?? payment.amount)
+      assertReplacementPaymentWithinTotal(
+        Number(purchase.totalAmount),
+        Number(purchase.totalPaid),
+        previousBaseAmount,
+        baseAmount
+      )
+    } catch (error) {
+      return response.badRequest({
+        message: error instanceof Error ? error.message : 'Pembayaran tidak valid',
+      })
+    }
+
+    payment.merge({
+      paymentDate: DateTime.fromJSDate(payload.paymentDate),
+      method: payload.method as PaymentMethod,
+      currency: payload.currency.toUpperCase(),
+      exchangeRate: payload.exchangeRate,
+      amount: payload.amount,
+      baseAmount,
+      notes: payload.notes,
+    })
+    await payment.save()
+    await SupplierPurchaseService.refreshTotals(purchase.id)
+    return response.ok({ message: 'Pembayaran diperbarui' })
+  }
+
+  async deletePayment({ params, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const purchase = await SupplierPurchase.findOrFail(params.id)
+    if (purchase.status === 'cancelled') {
+      return response.badRequest({
+        message: 'Pembayaran tidak dapat diubah pada pembelian yang dibatalkan.',
+      })
+    }
+    const payment = await PurchasePayment.query()
+      .where('id', params.paymentId)
+      .where('supplierPurchaseId', purchase.id)
+      .firstOrFail()
+
+    await payment.delete()
+    await SupplierPurchaseService.refreshTotals(purchase.id)
+    return response.ok({ message: 'Pembayaran dihapus' })
+  }
+
+  async finalize({ params, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    try {
+      const purchase = await SupplierPurchaseService.finalize(params.id)
+      return purchase
+    } catch (error) {
+      return response.badRequest({
+        message: error instanceof Error ? error.message : 'Finalisasi gagal',
+      })
+    }
+  }
+
+  async configureDetailDestination({ params, request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const payload = await configureAiPurchaseDetailDestinationValidator.validate(request.all())
+
+    try {
+      const detail = await SupplierPurchaseService.configureDetailDestination(
+        params.id,
+        params.detailId,
+        payload
+      )
+      return response.ok(detail)
+    } catch (error) {
+      return response.badRequest({
+        message: error instanceof Error ? error.message : 'Gagal membuat kode barang',
+      })
+    }
+  }
+
+  private getItem(id: string) {
+    return AiPurchaseItem.query()
+      .where('id', id)
+      .preload('frontImage')
+      .preload('sideImage')
+      .preload('backImage')
+      .preload('leftImage')
+      .preload('topImage')
+      .preload('bottomImage')
+      .preload('selectedProduct', (product) => product.preload('frontImage').preload('sideImage'))
+      .firstOrFail()
+  }
+
+  private getPurchase(id: string) {
+    return SupplierPurchase.query()
+      .where('id', id)
+      .preload('supplier')
+      .preload('batch')
+      .preload('payments', (payments) => payments.orderBy('paymentDate', 'asc'))
+      .preload('attachments', (attachments) => attachments.orderBy('createdAt', 'asc'))
+      .preload('details', (details) => {
+        details
+          .preload('product', (product) => product.preload('frontImage').preload('sideImage'))
+          .preload('warehouse')
+          .preload('division')
+          .preload('purchaseRequestItem', (item) => {
+            item.preload('purchaseRequest', (purchaseRequest) => {
+              purchaseRequest.preload('requesterWarehouse').preload('requesterDivision')
+            })
+          })
+      })
+      .preload('aiItems', (items) => {
+        items
+          .preload('frontImage')
+          .preload('sideImage')
+          .preload('backImage')
+          .preload('leftImage')
+          .preload('topImage')
+          .preload('bottomImage')
+          .preload('selectedProduct', (product) =>
+            product.preload('frontImage').preload('sideImage')
+          )
+          .orderBy('createdAt', 'asc')
+      })
+      .firstOrFail()
+  }
+}
