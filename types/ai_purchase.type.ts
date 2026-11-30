@@ -15,6 +15,9 @@ export type AiProductPrediction = {
   lengthCm: number | null
   widthCm: number | null
   heightCm: number | null
+  diameterCm?: number | null
+  moq?: number | null
+  notes?: string | null
   color: string | null
   shape: string | null
   categoryId: string | null

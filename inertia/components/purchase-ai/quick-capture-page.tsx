@@ -54,6 +54,9 @@ type CheckValues = {
   lengthCm: number
   widthCm: number
   heightCm: number
+  diameterCm?: number
+  moq?: number
+  notes?: string
 }
 
 export function QuickCapturePage({ purchase }: Props) {
@@ -175,8 +178,43 @@ export function QuickCapturePage({ purchase }: Props) {
       lengthCm,
       widthCm,
       heightCm,
+      diameterCm: 0,
+      moq: 0,
+      notes: '',
     })
     setCheckOpen(true)
+  }
+
+  const copyPrevious = () => {
+    const lastServer = items[items.length - 1]
+    if (lastServer) {
+      const prediction = lastServer.editedResult ?? lastServer.aiResult
+      const measurement = lastServer.measurement as Record<string, any> | null
+      form.setFieldsValue({
+        categoryId: prediction?.categoryId ?? '',
+        qty: lastServer.qty,
+        pricePerUnit: Number(lastServer.pricePerUnit),
+        lengthCm: Number(measurement?.lengthCm ?? prediction?.lengthCm ?? 0),
+        widthCm: Number(measurement?.widthCm ?? prediction?.widthCm ?? 0),
+        heightCm: Number(measurement?.heightCm ?? prediction?.heightCm ?? 0),
+        diameterCm: Number(measurement?.diameterCm ?? prediction?.diameterCm ?? 0),
+        moq: Number(prediction?.moq ?? 0),
+        notes: prediction?.notes ?? '',
+      })
+      return
+    }
+    const lastLocal = localItems[localItems.length - 1]
+    if (!lastLocal) return
+    form.setFieldsValue({
+      qty: Number(lastLocal.fields.qty) || 1,
+      pricePerUnit: Number(lastLocal.fields.pricePerUnit) || 0,
+      lengthCm: Number(lastLocal.fields.lengthCm) || 0,
+      widthCm: Number(lastLocal.fields.widthCm) || 0,
+      heightCm: Number(lastLocal.fields.heightCm) || 0,
+      diameterCm: Number(lastLocal.fields.diameterCm) || 0,
+      moq: Number(lastLocal.fields.moq) || 0,
+      notes: lastLocal.fields.notes ?? '',
+    })
   }
 
   const save = async (next: boolean) => {
@@ -206,6 +244,9 @@ export function QuickCapturePage({ purchase }: Props) {
       lengthCm: String(values.lengthCm || 0),
       widthCm: String(values.widthCm || 0),
       heightCm: String(values.heightCm || 0),
+      diameterCm: String(values.diameterCm || 0),
+      moq: String(values.moq || 0),
+      notes: values.notes?.trim() ?? '',
       photoTypes: JSON.stringify(photos.map((photo) => photo.type)),
       primaryIndex: String(
         Math.max(
@@ -217,6 +258,7 @@ export function QuickCapturePage({ purchase }: Props) {
         lengthCm: values.lengthCm || undefined,
         widthCm: values.widthCm || undefined,
         heightCm: values.heightCm || undefined,
+        diameterCm: values.diameterCm || undefined,
         accuracyCm: pending.measure.accuracyPct
           ? Number(
               (
@@ -456,6 +498,14 @@ export function QuickCapturePage({ purchase }: Props) {
         className="quick-check-modal"
       >
         <Form form={form} layout="vertical" requiredMark={false}>
+          <Button
+            size="small"
+            style={{ marginBottom: 10 }}
+            disabled={items.length === 0 && localItems.length === 0}
+            onClick={copyPrevious}
+          >
+            Salin dari produk sebelumnya
+          </Button>
           <div className="quick-photo-gallery">
             <div className="quick-photo-head">
               <strong>Foto ({photos.length}/10)</strong>
@@ -546,14 +596,23 @@ export function QuickCapturePage({ purchase }: Props) {
               </Form.Item>
             ))}
           </div>
-          <div className="quick-check-dims">
+          <div className="quick-check-dims quick-check-4">
+            <Form.Item label="Diameter" name="diameterCm">
+              <InputNumber min={0} step={0.1} addonAfter="cm" style={{ width: '100%' }} />
+            </Form.Item>
             <Form.Item label="Qty" name="qty" rules={[{ required: true }]}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item label="MOQ" name="moq">
+              <InputNumber min={0} precision={0} style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item label="Harga RMB" name="pricePerUnit">
               <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
             </Form.Item>
           </div>
+          <Form.Item label="Catatan" name="notes">
+            <Input.TextArea rows={2} placeholder="Warna, ukuran lain, atau catatan supplier" />
+          </Form.Item>
           <Space orientation="vertical" size={8} style={{ width: '100%' }}>
             <Button
               type="primary"

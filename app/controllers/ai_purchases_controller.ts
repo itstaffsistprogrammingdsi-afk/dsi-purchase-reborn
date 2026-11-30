@@ -359,6 +359,7 @@ export default class AiPurchasesController {
         'Kode/SKU',
         'Kategori',
         'Qty',
+        'MOQ',
         'Harga Satuan',
         'Mata Uang',
         'Subtotal',
@@ -415,13 +416,14 @@ export default class AiPurchasesController {
           ? (categoryNames.get(prediction.categoryId) ?? prediction.categoryId)
           : '',
         item.qty,
+        prediction.moq ?? '',
         Number(item.pricePerUnit),
         purchase.currency,
         Number(item.qty) * Number(item.pricePerUnit),
         measurement.lengthCm ?? prediction.lengthCm ?? '',
         measurement.widthCm ?? prediction.widthCm ?? '',
         measurement.heightCm ?? prediction.heightCm ?? '',
-        measurement.diameterCm ?? '',
+        measurement.diameterCm ?? prediction.diameterCm ?? '',
         method,
         method,
         measurement.reference?.label ?? measurement.referenceType ?? '',
@@ -431,7 +433,7 @@ export default class AiPurchasesController {
         item.status,
         photos.length,
         photoLinks,
-        prediction.description ?? '',
+        prediction.notes ?? prediction.description ?? '',
       ])
     })
 
@@ -502,6 +504,9 @@ export default class AiPurchasesController {
     const lengthCm = Number(request.input('lengthCm', 0))
     const widthCm = Number(request.input('widthCm', 0))
     const heightCm = Number(request.input('heightCm', 0))
+    const diameterCm = Number(request.input('diameterCm', 0))
+    const moq = Math.max(0, Number(request.input('moq', 0)) || 0)
+    const notes = String(request.input('notes', '') ?? '').trim()
     if (!name) return response.badRequest({ message: 'Nama produk wajib diisi.' })
     if (![lengthCm, widthCm, heightCm].some((value) => Number.isFinite(value) && value > 0)) {
       return response.badRequest({ message: 'Isi minimal satu dimensi produk.' })
@@ -545,6 +550,9 @@ export default class AiPurchasesController {
       lengthCm: Number.isFinite(lengthCm) && lengthCm > 0 ? lengthCm : null,
       widthCm: Number.isFinite(widthCm) && widthCm > 0 ? widthCm : null,
       heightCm: Number.isFinite(heightCm) && heightCm > 0 ? heightCm : null,
+      diameterCm: Number.isFinite(diameterCm) && diameterCm > 0 ? diameterCm : null,
+      moq,
+      notes: notes || null,
       color: null,
       shape: null,
       categoryId: categoryId || null,
@@ -576,6 +584,7 @@ export default class AiPurchasesController {
         lengthCm: prediction.lengthCm,
         widthCm: prediction.widthCm,
         heightCm: prediction.heightCm,
+        diameterCm: prediction.diameterCm,
         method: 'manual_photo',
         measuredAt: String(measurement.measuredAt ?? new Date().toISOString()),
         measuredBy: auth.user?.fullName ?? auth.user?.username,

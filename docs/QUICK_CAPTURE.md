@@ -29,7 +29,7 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 
 - Tombol **Excel** tersedia di kartu produk purchase.
 - Endpoint: `GET /api/purchase-ai/:id/excel`
-- Kolom: nama, kode/SKU, kategori, qty, harga, subtotal, P/L/T, diameter, metode/sumber dimensi, pembanding, skala px/mm, akurasi, mode input, status, jumlah foto, link foto, catatan.
+- Kolom: nama, kode/SKU, kategori, qty, MOQ, harga, subtotal, P/L/T, diameter, metode/sumber dimensi, pembanding, skala px/mm, akurasi, mode input, status, jumlah foto, link foto, catatan.
 - File `.xlsx` dihasilkan server memakai SheetJS.
 
 ## Finalisasi

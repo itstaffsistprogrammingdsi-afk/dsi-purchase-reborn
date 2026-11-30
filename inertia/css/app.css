@@ -2904,3 +2904,13 @@ body {
   color: #c2410c;
   background: #ffedd5;
 }
+
+.quick-check-dims.quick-check-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 700px) {
+  .quick-check-dims.quick-check-4 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
