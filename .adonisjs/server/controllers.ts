@@ -61,6 +61,7 @@ export const controllers = {
     UnitMaster: () => import('#controllers/master/unit_master_controller'),
     WarehouseMaster: () => import('#controllers/master/warehouse_master_controller'),
   },
+  MeasurementReferences: () => import('#controllers/measurement_references_controller'),
   Measurements: () => import('#controllers/measurements_controller'),
   Outbound: () => import('#controllers/outbound_controller'),
   ProductCogs: () => import('#controllers/product_cogs_controller'),

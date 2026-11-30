@@ -529,6 +529,45 @@ export class MeasurementPhotoSchema extends BaseModel {
   declare values: any
 }
 
+export class MeasurementReferenceSchema extends BaseModel {
+  static $columns = ['calibrationAxes', 'createdAt', 'createdBy', 'heightMm', 'id', 'isActive', 'isFavorite', 'isFlat', 'isVerified', 'kind', 'lastUsedAt', 'lengthMm', 'name', 'notes', 'thicknessMm', 'updatedAt', 'widthMm'] as const
+  $columns = MeasurementReferenceSchema.$columns
+  @column()
+  declare calibrationAxes: any | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdBy: string | null
+  @column()
+  declare heightMm: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare isActive: boolean
+  @column()
+  declare isFavorite: boolean
+  @column()
+  declare isFlat: boolean
+  @column()
+  declare isVerified: boolean
+  @column()
+  declare kind: string
+  @column.dateTime()
+  declare lastUsedAt: DateTime | null
+  @column()
+  declare lengthMm: string | null
+  @column()
+  declare name: string
+  @column()
+  declare notes: string | null
+  @column()
+  declare thicknessMm: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare widthMm: string | null
+}
+
 export class MeasurementSessionSchema extends BaseModel {
   static $columns = ['accuracyPct', 'arMeasurement', 'completedAt', 'createdAt', 'heightCm', 'id', 'lengthCm', 'mode', 'name', 'notes', 'status', 'sufficiency', 'unit', 'updatedAt', 'userId', 'widthCm'] as const
   $columns = MeasurementSessionSchema.$columns

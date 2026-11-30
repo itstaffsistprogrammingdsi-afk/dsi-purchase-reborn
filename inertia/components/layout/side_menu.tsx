@@ -8,6 +8,7 @@ import {
   ArrowLeftRight,
   ArrowRightLeft,
   BellRing,
+  BookMarked,
   BookOpenText,
   Boxes,
   ChartColumn,
@@ -264,6 +265,14 @@ export const navGroups: NavGroup[] = [
         icon: <Ruler />,
         permissionKey: 'purchaseAi',
         keywords: ['ukur', 'dimensi', 'panjang', 'lebar', 'tinggi', 'foto', 'referensi', 'measure'],
+      },
+      {
+        key: 'measure-references',
+        title: 'Barang Pembanding',
+        url: '/measure/references',
+        icon: <BookMarked />,
+        permissionKey: 'purchaseAi',
+        keywords: ['referensi', 'pembanding', 'kartu', 'a4', 'penggaris', 'kalibrasi'],
       },
       {
         key: 'purchase-simple',

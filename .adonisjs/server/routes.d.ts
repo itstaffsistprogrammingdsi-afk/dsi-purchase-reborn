@@ -122,6 +122,7 @@ export type ScannedRoutes = {
     'purchaseSimple.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseSimple.save': { paramsTuple?: []; params?: {} }
     'measure.index': { paramsTuple?: []; params?: {} }
+    'measure.references': { paramsTuple?: []; params?: {} }
     'measure.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.index': { paramsTuple?: []; params?: {} }
     'purchaseAi.list': { paramsTuple?: []; params?: {} }
@@ -158,6 +159,12 @@ export type ScannedRoutes = {
     'reporting.warehouse_stock_value': { paramsTuple?: []; params?: {} }
     'reporting.branch_monthly_spending': { paramsTuple?: []; params?: {} }
     'reporting.expiring_goods': { paramsTuple?: []; params?: {} }
+    'api.measurement_references.list': { paramsTuple?: []; params?: {} }
+    'api.measurement_references.store': { paramsTuple?: []; params?: {} }
+    'api.measurement_references.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.measurement_references.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.measurement_references.toggle_favorite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.measurement_references.touch': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.list': { paramsTuple?: []; params?: {} }
     'api.measurements.show_api': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.store': { paramsTuple?: []; params?: {} }
@@ -452,6 +459,7 @@ export type ScannedRoutes = {
     'purchaseSimple.create': { paramsTuple?: []; params?: {} }
     'purchaseSimple.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'measure.index': { paramsTuple?: []; params?: {} }
+    'measure.references': { paramsTuple?: []; params?: {} }
     'measure.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.index': { paramsTuple?: []; params?: {} }
     'purchaseAi.list': { paramsTuple?: []; params?: {} }
@@ -481,6 +489,7 @@ export type ScannedRoutes = {
     'reporting.warehouse_stock_value': { paramsTuple?: []; params?: {} }
     'reporting.branch_monthly_spending': { paramsTuple?: []; params?: {} }
     'reporting.expiring_goods': { paramsTuple?: []; params?: {} }
+    'api.measurement_references.list': { paramsTuple?: []; params?: {} }
     'api.measurements.list': { paramsTuple?: []; params?: {} }
     'api.measurements.show_api': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.export_json': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -639,6 +648,7 @@ export type ScannedRoutes = {
     'purchaseSimple.create': { paramsTuple?: []; params?: {} }
     'purchaseSimple.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'measure.index': { paramsTuple?: []; params?: {} }
+    'measure.references': { paramsTuple?: []; params?: {} }
     'measure.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.index': { paramsTuple?: []; params?: {} }
     'purchaseAi.list': { paramsTuple?: []; params?: {} }
@@ -668,6 +678,7 @@ export type ScannedRoutes = {
     'reporting.warehouse_stock_value': { paramsTuple?: []; params?: {} }
     'reporting.branch_monthly_spending': { paramsTuple?: []; params?: {} }
     'reporting.expiring_goods': { paramsTuple?: []; params?: {} }
+    'api.measurement_references.list': { paramsTuple?: []; params?: {} }
     'api.measurements.list': { paramsTuple?: []; params?: {} }
     'api.measurements.show_api': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.export_json': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -781,6 +792,9 @@ export type ScannedRoutes = {
     'purchaseBatches.save': { paramsTuple?: []; params?: {} }
     'purchase_tracking.create_movement': { paramsTuple?: []; params?: {} }
     'purchases_invoice.detail_post': { paramsTuple: [ParamValue]; params: {'invoice_detail_id': ParamValue} }
+    'api.measurement_references.store': { paramsTuple?: []; params?: {} }
+    'api.measurement_references.toggle_favorite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.measurement_references.touch': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.store': { paramsTuple?: []; params?: {} }
     'api.measurements.upsert_photo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.save_ar': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -859,6 +873,7 @@ export type ScannedRoutes = {
     'master.calculation_operands.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'calculation_results.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchase_tracking.update_movement': { paramsTuple?: []; params?: {} }
+    'api.measurement_references.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.update_additional_info': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -959,6 +974,7 @@ export type ScannedRoutes = {
     'purchase_tracking.delete_movement': { paramsTuple: [ParamValue]; params: {'movementId': ParamValue} }
     'purchases_invoice.destroy': { paramsTuple: [ParamValue]; params: {'invoice_id': ParamValue} }
     'purchases_invoice.detail_delete': { paramsTuple: [ParamValue]; params: {'invoice_detail_id': ParamValue} }
+    'api.measurement_references.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.measurements.delete_photo': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'photoId': ParamValue} }
     'api.measurements.delete_ar': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

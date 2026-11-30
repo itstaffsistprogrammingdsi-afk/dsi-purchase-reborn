@@ -40,9 +40,13 @@ declare module '@adonisjs/inertia/types' {
     'master/supplier/index': ExtractProps<(typeof import('../../inertia/pages/master/supplier/index.tsx'))['default']>
     'master/unit/index': ExtractProps<(typeof import('../../inertia/pages/master/unit/index.tsx'))['default']>
     'master/warehouse/index': ExtractProps<(typeof import('../../inertia/pages/master/warehouse/index.tsx'))['default']>
+    'measure/index': ExtractProps<(typeof import('../../inertia/pages/measure/index.tsx'))['default']>
+    'measure/references': ExtractProps<(typeof import('../../inertia/pages/measure/references.tsx'))['default']>
+    'measure/show': ExtractProps<(typeof import('../../inertia/pages/measure/show.tsx'))['default']>
     'outbound/index': ExtractProps<(typeof import('../../inertia/pages/outbound/index.tsx'))['default']>
     'payments/index': ExtractProps<(typeof import('../../inertia/pages/payments/index.tsx'))['default']>
     'purchase-ai/index': ExtractProps<(typeof import('../../inertia/pages/purchase-ai/index.tsx'))['default']>
+    'purchase-ai/quick': ExtractProps<(typeof import('../../inertia/pages/purchase-ai/quick.tsx'))['default']>
     'purchase-batch/index': ExtractProps<(typeof import('../../inertia/pages/purchase-batch/index.tsx'))['default']>
     'purchase-canonical/index': ExtractProps<(typeof import('../../inertia/pages/purchase-canonical/index.tsx'))['default']>
     'purchase-request/index': ExtractProps<(typeof import('../../inertia/pages/purchase-request/index.tsx'))['default']>
@@ -64,8 +68,5 @@ declare module '@adonisjs/inertia/types' {
     'warehouse/warehouse/show': ExtractProps<(typeof import('../../inertia/pages/warehouse/warehouse/show.tsx'))['default']>
     'warehouse/zone/index': ExtractProps<(typeof import('../../inertia/pages/warehouse/zone/index.tsx'))['default']>
     'warehouse/zone/show': ExtractProps<(typeof import('../../inertia/pages/warehouse/zone/show.tsx'))['default']>
-    'measure/index': ExtractProps<(typeof import('../../inertia/pages/measure/index.tsx'))['default']>
-    'measure/show': ExtractProps<(typeof import('../../inertia/pages/measure/show.tsx'))['default']>
-    'purchase-ai/quick': ExtractProps<(typeof import('../../inertia/pages/purchase-ai/quick.tsx'))['default']>
   }
 }

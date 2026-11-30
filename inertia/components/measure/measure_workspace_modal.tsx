@@ -4,7 +4,7 @@ import {
   Divider,
   InputNumber,
   Modal,
-  Segmented,
+  Select,
   Space,
   Spin,
   Tag,
@@ -22,10 +22,10 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import axiosIns from '~/helpers/axios'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
   AXIS_LABELS,
-  REFERENCES,
   SIDE_LABELS,
   createLineCalibration,
   createRectCalibration,
@@ -41,15 +41,20 @@ import {
   type MeasureUnit,
   type Point,
   type ReferenceDetection,
-  type ReferenceType,
 } from '~/lib/measure-core'
+import { useMeasurementReferences } from './use_measurement_references'
 
 const CORNER_LABELS = ['Kiri atas', 'Kanan atas', 'Kanan bawah', 'Kiri bawah']
+const LEGACY_REFERENCE_NAMES: Record<string, string> = {
+  id1: 'Kartu ATM / KTP (ID-1)',
+  a4: 'Kertas A4',
+  ruler30: 'Penggaris 30 cm',
+}
 
 export type MeasureSavePayload = {
   values: AxisValues
   points: Record<string, unknown>
-  referenceType: ReferenceType
+  referenceType: string
   referenceWidthMm?: number
   referenceHeightMm?: number
   scalePxPerMm: number
@@ -58,7 +63,7 @@ export type MeasureSavePayload = {
 }
 
 export type MeasureInitial = {
-  referenceType?: ReferenceType
+  referenceType?: string
   referenceWidthMm?: number | null
   referenceHeightMm?: number | null
   corners?: Point[]
@@ -88,7 +93,8 @@ export function MeasureWorkspaceModal({
   onSave,
 }: Props) {
   const axes = sideAxes(side)
-  const [referenceType, setReferenceType] = useState<ReferenceType>('id1')
+  const references = useMeasurementReferences(open)
+  const [referenceType, setReferenceType] = useState('id1')
   const [customWidth, setCustomWidth] = useState(10)
   const [customHeight, setCustomHeight] = useState(10)
   const [points, setPoints] = useState<Point[]>([])
@@ -116,9 +122,9 @@ export function MeasureWorkspaceModal({
   const [detectError, setDetectError] = useState<string | null>(null)
   const [autoDetected, setAutoDetected] = useState<ReferenceDetection | null>(null)
 
-  const isLineReference = referenceType === 'ruler30'
+  const selectedReference = references.find((item) => item.id === referenceType) ?? references[0]
   const reference = useMemo(() => {
-    if (referenceType === 'custom') {
+    if (!selectedReference || selectedReference.id === 'custom') {
       return {
         kind: 'rect' as const,
         widthMm: Math.max(1, customWidth * 10),
@@ -126,23 +132,31 @@ export function MeasureWorkspaceModal({
         label: 'Ukuran custom',
       }
     }
-    const found = REFERENCES.find((item) => item.id === referenceType) ?? REFERENCES[0]
-    if (found.kind === 'line') {
-      return { kind: 'line' as const, lengthMm: found.lengthMm, label: found.label }
+    if (selectedReference.kind === 'line') {
+      return {
+        kind: 'line' as const,
+        lengthMm: selectedReference.lengthMm ?? 300,
+        label: selectedReference.name,
+      }
     }
     return {
       kind: 'rect' as const,
-      widthMm: found.widthMm,
-      heightMm: found.heightMm,
-      label: found.label,
+      widthMm: selectedReference.widthMm ?? 85.6,
+      heightMm: selectedReference.heightMm ?? 53.98,
+      label: selectedReference.name,
     }
-  }, [referenceType, customWidth, customHeight])
+  }, [selectedReference, customWidth, customHeight])
 
   useEffect(() => {
     if (!open) return
     const seed = initialRef.current
-    const type = seed?.referenceType ?? 'id1'
-    setReferenceType(type)
+    const requested = seed?.referenceType
+    const match =
+      references.find((item) => item.id === requested) ??
+      (requested
+        ? references.find((item) => item.name === LEGACY_REFERENCE_NAMES[requested])
+        : undefined)
+    setReferenceType(match?.id ?? references[0]?.id ?? 'custom')
     if (seed?.referenceWidthMm && seed.referenceWidthMm > 0) {
       setCustomWidth(Number(seed.referenceWidthMm) / 10)
     }
@@ -160,7 +174,14 @@ export function MeasureWorkspaceModal({
     setAutoDetected(null)
     detectionKeyRef.current = ''
     detectionTokenRef.current += 1
-  }, [open, imageUrl, axes])
+  }, [open, imageUrl, axes, references])
+
+  useEffect(() => {
+    if (!open) return
+    if (!references.some((item) => item.id === referenceType)) {
+      setReferenceType(references[0]?.id ?? 'custom')
+    }
+  }, [open, references, referenceType])
 
   const calibration = useMemo<Calibration | null>(() => {
     if (reference.kind === 'line') {
@@ -566,14 +587,22 @@ export function MeasureWorkspaceModal({
           {steps === 'calibrate' ? (
             <>
               <Typography.Text strong>1. Pilih referensi</Typography.Text>
-              <Segmented
-                block
+              <Select
+                showSearch
+                optionFilterProp="label"
                 value={referenceType}
+                style={{ width: '100%' }}
                 onChange={(value) => {
                   resetCalibration()
-                  setReferenceType(value as ReferenceType)
+                  setReferenceType(value)
+                  if (value !== 'custom') {
+                    axiosIns.post(`/api/measure/references/${value}/use`).catch(() => undefined)
+                  }
                 }}
-                options={REFERENCES.map((item) => ({ label: item.label, value: item.id }))}
+                options={references.map((item) => ({
+                  value: item.id,
+                  label: `${item.isFavorite ? '★ ' : ''}${item.name}`,
+                }))}
               />
               {referenceType === 'custom' && (
                 <div className="measure-custom-ref">

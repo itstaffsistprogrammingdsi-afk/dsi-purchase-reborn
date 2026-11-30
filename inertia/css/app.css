@@ -2813,3 +2813,84 @@ body {
     height: 96px;
   }
 }
+
+/* Master barang pembanding */
+.reference-page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 8px 4px 32px;
+}
+
+.reference-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.reference-header > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+.reference-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.reference-card {
+  border-radius: 16px;
+}
+
+.reference-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.reference-dim {
+  margin-top: 2px;
+  color: #6b7280;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reference-notes {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.reference-actions {
+  margin-top: 12px;
+}
+
+.reference-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.reference-switches {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.reference-switches .ant-form-item {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 560px) {
+  .reference-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .reference-header .ant-btn {
+    min-height: 44px;
+  }
+}

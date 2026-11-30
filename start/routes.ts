@@ -90,6 +90,8 @@ const MarkingCodesController = () => import('#controllers/marking_codes_controll
 const ReportingController = () => import('#controllers/reporting_controller')
 const AiPurchasesController = () => import('#controllers/ai_purchases_controller')
 const MeasurementsController = () => import('#controllers/measurements_controller')
+const MeasurementReferencesController = () =>
+  import('#controllers/measurement_references_controller')
 const PurchaseBatchesController = () => import('#controllers/purchase_batches_controller')
 const SupplierPaymentsController = () => import('#controllers/supplier_payments_controller')
 const ComponentStocksController = () => import('#controllers/component_stocks_controller')
@@ -155,6 +157,9 @@ router
       .prefix('/purchase-simple')
 
     router.get('/measure', [MeasurementsController, 'index']).as('measure.index')
+    router
+      .get('/measure/references', [MeasurementReferencesController, 'index'])
+      .as('measure.references')
     router.get('/measure/:id', [MeasurementsController, 'show']).as('measure.show')
     router.get('/purchase-ai', [AiPurchasesController, 'index']).as('purchaseAi.index')
     router.get('/purchase-ai/list', [AiPurchasesController, 'purchasesIndex']).as('purchaseAi.list')
@@ -236,6 +241,15 @@ router
       .group(() => {
         router
           .group(() => {
+            router.get('/measure/references', [MeasurementReferencesController, 'list'])
+            router.post('/measure/references', [MeasurementReferencesController, 'store'])
+            router.put('/measure/references/:id', [MeasurementReferencesController, 'update'])
+            router.delete('/measure/references/:id', [MeasurementReferencesController, 'destroy'])
+            router.post('/measure/references/:id/favorite', [
+              MeasurementReferencesController,
+              'toggleFavorite',
+            ])
+            router.post('/measure/references/:id/use', [MeasurementReferencesController, 'touch'])
             router.get('/measure/sessions', [MeasurementsController, 'list'])
             router.get('/measure/sessions/:id', [MeasurementsController, 'showApi'])
             router.post('/measure/sessions', [MeasurementsController, 'store'])
