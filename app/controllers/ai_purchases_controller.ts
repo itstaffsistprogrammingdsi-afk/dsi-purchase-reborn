@@ -366,15 +366,31 @@ export default class AiPurchasesController {
       return response.badRequest({ message: 'Isi minimal satu dimensi produk.' })
     }
 
-    const photo = request.file('photo', {
+    const photos = request.files('photos', {
       size: '15mb',
       extnames: ['jpg', 'jpeg', 'png', 'webp'],
     })
-    if (!photo?.isValid) {
+    if (!photos.length) {
+      return response.badRequest({ message: 'Minimal satu foto produk wajib diunggah.' })
+    }
+    if (photos.length > 10) {
+      return response.badRequest({ message: 'Maksimal 10 foto per produk.' })
+    }
+    if (photos.some((photo) => !photo.isValid)) {
       return response.badRequest({
-        message: 'Foto produk wajib berupa JPG, PNG, atau WebP maksimal 15 MB.',
+        message: 'Semua foto harus JPG, PNG, atau WebP maksimal 15 MB.',
       })
     }
+    const allowedTypes = new Set(['main', 'measure', 'label', 'detail', 'other'])
+    const requestedTypes = JSON.parse(String(request.input('photoTypes', '[]'))) as string[]
+    const photoTypes = photos.map((_photo, index) => {
+      const requested = String(requestedTypes[index] ?? '')
+      return allowedTypes.has(requested) ? requested : index === 0 ? 'measure' : 'other'
+    })
+    const primaryIndex = Math.min(
+      Math.max(0, Number(request.input('primaryIndex', 0)) || 0),
+      photos.length - 1
+    )
 
     const measurement = JSON.parse(String(request.input('measurement', '{}'))) as Record<
       string,
@@ -424,20 +440,31 @@ export default class AiPurchasesController {
       },
     })
 
-    let image: Image | null = null
+    const savedImages: Image[] = []
     try {
-      image = await ImageService.saveOwnedImage(
-        photo,
-        ImageOwnerType.ai_purchase_item,
-        item.id,
-        'front'
-      )
-      item.frontImageId = image.id
+      for (const [index, photo] of photos.entries()) {
+        const image = await ImageService.saveOwnedImage(
+          photo,
+          ImageOwnerType.ai_purchase_item,
+          item.id,
+          index === 0 ? 'front' : 'other',
+          index
+        )
+        image.merge({
+          photoType: photoTypes[index],
+          sortOrder: index,
+          isPrimary: index === primaryIndex,
+        })
+        await image.save()
+        savedImages.push(image)
+      }
+      item.frontImageId = savedImages[primaryIndex].id
+      item.sideImageId = savedImages[1]?.id ?? null
       await item.save()
       await SupplierPurchaseService.refreshDraftTotal(purchase.id)
       return response.created(await this.getItem(item.id))
     } catch (error) {
-      if (image) await ImageService.delete(image)
+      await Promise.all(savedImages.map((image) => ImageService.delete(image)))
       await item.delete()
       throw error
     }
@@ -659,6 +686,7 @@ export default class AiPurchasesController {
       .preload('leftImage')
       .preload('topImage')
       .preload('bottomImage')
+      .preload('photos', (photos) => photos.orderBy('sortOrder', 'asc'))
       .preload('selectedProduct', (product) => product.preload('frontImage').preload('sideImage'))
       .firstOrFail()
   }
@@ -689,6 +717,7 @@ export default class AiPurchasesController {
           .preload('leftImage')
           .preload('topImage')
           .preload('bottomImage')
+          .preload('photos', (photos) => photos.orderBy('sortOrder', 'asc'))
           .preload('selectedProduct', (product) =>
             product.preload('frontImage').preload('sideImage')
           )

@@ -426,6 +426,7 @@ export type Image = {
   sortOrder: number
   isPrimary: boolean
   role: 'front' | 'side' | 'other'
+  photoType?: string | null
   createdAt: string
 }
 
@@ -494,6 +495,7 @@ export type AiPurchaseItem = {
   leftImage?: Image
   topImage?: Image
   bottomImage?: Image
+  photos?: Image[]
   selectedProduct?: Product
 }
 

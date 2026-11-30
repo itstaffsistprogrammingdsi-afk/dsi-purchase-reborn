@@ -24,6 +24,9 @@ export default class Image extends BaseModel {
   @column()
   declare role: 'front' | 'side' | 'other'
 
+  @column()
+  declare photoType?: string | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 }

@@ -223,6 +223,7 @@ export class SupplierPurchaseService {
         .preload('leftImage')
         .preload('topImage')
         .preload('bottomImage')
+        .preload('photos', (photos) => photos.orderBy('sortOrder', 'asc'))
         .orderBy('createdAt', 'asc')
 
       if (!items.length) throw new Error('Tambahkan minimal satu produk')
@@ -298,13 +299,14 @@ export class SupplierPurchaseService {
           productId = product.id
 
           const imageIds = [
+            ...(item.photos ?? []).map((photo) => photo.id),
             item.frontImage?.id,
             item.sideImage?.id,
             item.backImage?.id,
             item.leftImage?.id,
             item.topImage?.id,
             item.bottomImage?.id,
-          ].filter((id): id is string => Boolean(id))
+          ].filter((id, index, ids): id is string => Boolean(id) && ids.indexOf(id) === index)
 
           if (imageIds.length) {
             await Image.query({ client: trx })

@@ -8,7 +8,7 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 1. Dari halaman purchase, klik **Catat Cepat**.
 2. **Produk Baru** → kamera/galeri.
 3. Pilih referensi (kartu ATM/KTP, A4, penggaris, custom) dan ukur A–B.
-4. Cek nama, kode/SKU, kategori, qty, harga RMB, dan dimensi.
+4. Di layar Cek & Simpan, tambah hingga 10 foto (label/detail/utama), atur foto utama, isi nama/kode/kategori/qty/harga RMB/dimensi.
 5. **Simpan & Produk Berikutnya** atau **Simpan & Selesai**.
 
 ## Yang sudah ada
@@ -16,7 +16,10 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 - Route Inertia: `/purchase-ai/:id/quick`
 - API: `POST /api/purchase-ai/:id/items/quick`
 - Tanpa antrean AI; item langsung `succeeded` dan bisa masuk finalisasi purchase.
-- Foto utama disimpan sebagai `front_image_id`.
+- Hingga **10 foto** per produk dalam satu simpanan.
+- Tipe foto: `measure` (wajib, foto yang diukur), `main`, `label`, `detail`, `other`.
+- Foto pertama menjadi `front_image_id`; foto bisa ditandai utama.
+- Semua foto disimpan di tabel `images` generik dengan `photo_type`, `sort_order`, `is_primary`.
 - Dimensi dan metadata ukur disimpan di `measurement`:
   - cm, estimasi akurasi, skala px/mm, jenis referensi, titik garis, sudut referensi.
 - Kode/SKU opsional; jika kosong, finalisasi memakai kode produk otomatis.
@@ -24,7 +27,9 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 
 ## Batasan tahap ini
 
-- Baru **satu foto** per produk (foto utama). Multi-foto 10 + label belum.
+- Multi-foto maksimal 10 sudah tersedia; tambah foto dilakukan dari layar Cek & Simpan.
+- Foto tambahan belum bisa diukur ulang; hanya foto pertama (measure) yang dipakai untuk pengukuran.
+- Urutan foto mengikuti urutan tambah; tombol geser urutan belum ada.
 - Belum ada master pembanding CRUD; masih preset di `measure-core/reference.ts`.
 - Belum ada antrean offline untuk item quick; penyimpanan masih langsung server.
 - Belum ada export Excel survey.
@@ -46,3 +51,5 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 - `SupplierPurchaseService.finalize` menerima quick item dengan minimal satu foto dan tidak mewajibkan foto side.
 - Foto quick tetap memakai tabel `images` lewat `ImageService`.
 - `measurement` memakai `measure-core` (homography 4 sudut, auto-deteksi OpenCV, magnifier).
+- Endpoint quick menerima multipart `photos` (array), `photoTypes` (JSON array), `primaryIndex`.
+- Migrasi `1795946000000_add_photo_type_to_images` menambah `photo_type` pada tabel `images`.

@@ -17,13 +17,14 @@ export type CaptureResult = {
 type Props = {
   open: boolean
   side: MeasureSide
+  label?: string
   onCancel: () => void
   onCaptured: (result: CaptureResult) => void
 }
 
 type Mode = 'idle' | 'starting' | 'camera' | 'preview'
 
-export function CameraCaptureModal({ open, side, onCancel, onCaptured }: Props) {
+export function CameraCaptureModal({ open, side, label, onCancel, onCaptured }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -209,7 +210,7 @@ export function CameraCaptureModal({ open, side, onCancel, onCaptured }: Props) 
       footer={null}
       width={720}
       destroyOnHidden
-      title={`Foto sisi ${SIDE_LABELS[side]}`}
+      title={label ?? `Foto sisi ${SIDE_LABELS[side]}`}
       styles={{ body: { paddingTop: 8 } }}
     >
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -225,7 +226,7 @@ export function CameraCaptureModal({ open, side, onCancel, onCaptured }: Props) 
               <Camera size={28} />
             </div>
             <Typography.Title level={4} style={{ margin: 0 }}>
-              Ambil foto {SIDE_LABELS[side].toLowerCase()}
+              Ambil foto {(label ?? SIDE_LABELS[side]).toLowerCase()}
             </Typography.Title>
             <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>
               Kamera langsung dengan panduan level, atau pilih foto yang sudah ada. Foto wajib
@@ -370,7 +371,7 @@ export function CameraCaptureModal({ open, side, onCancel, onCaptured }: Props) 
                 disabled={!file || !dimensions || qualityBusy}
                 onClick={usePhoto}
               >
-                Lanjut ukur
+                {label ? 'Gunakan foto' : 'Lanjut ukur'}
               </Button>
             </Space>
           </div>

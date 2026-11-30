@@ -55,7 +55,7 @@ export function PurchaseItemCard({ item, index, purchaseId, currency, readonly, 
   })
   const prediction = item.editedResult ?? item.aiResult
   const confidence = summarizeConfidence(prediction?.confidence ?? item.aiResult?.confidence)
-  const photos = [
+  const fixedPhotos = [
     { label: 'Depan', image: item.frontImage },
     { label: 'Belakang', image: item.backImage },
     { label: 'Kiri', image: item.leftImage },
@@ -63,6 +63,11 @@ export function PurchaseItemCard({ item, index, purchaseId, currency, readonly, 
     { label: 'Atas', image: item.topImage },
     { label: 'Bawah', image: item.bottomImage },
   ].filter((photo) => Boolean(photo.image))
+  const knownIds = new Set(fixedPhotos.map((photo) => photo.image!.id))
+  const extraPhotos = (item.photos ?? [])
+    .filter((photo) => !knownIds.has(photo.id))
+    .map((photo) => ({ label: photo.photoType ?? 'Foto', image: photo }))
+  const photos = [...fixedPhotos, ...extraPhotos]
 
   return (
     <List.Item style={{ display: 'block' }}>

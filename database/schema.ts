@@ -291,7 +291,7 @@ export class DivisionSchema extends BaseModel {
 }
 
 export class ImageSchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'isPrimary', 'ownerId', 'ownerType', 'path', 'role', 'sortOrder'] as const
+  static $columns = ['createdAt', 'id', 'isPrimary', 'ownerId', 'ownerType', 'path', 'photoType', 'role', 'sortOrder'] as const
   $columns = ImageSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
@@ -305,6 +305,8 @@ export class ImageSchema extends BaseModel {
   declare ownerType: string
   @column()
   declare path: string
+  @column()
+  declare photoType: string | null
   @column()
   declare role: string
   @column()

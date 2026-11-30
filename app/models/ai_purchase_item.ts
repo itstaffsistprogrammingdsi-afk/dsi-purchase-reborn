@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
-import { BaseModel, belongsTo, column } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import { BaseModel, belongsTo, column, hasMany } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import SupplierPurchase from './supplier_purchase.js'
 import Product from './product.js'
 import Image from './image.js'
@@ -48,6 +48,7 @@ export default class AiPurchaseItem extends BaseModel {
   @belongsTo(() => Image, { foreignKey: 'bottomImageId' }) declare bottomImage: BelongsTo<
     typeof Image
   >
+  @hasMany(() => Image, { foreignKey: 'ownerId' }) declare photos: HasMany<typeof Image>
 
   @column.dateTime({ autoCreate: true }) declare createdAt: DateTime
   @column.dateTime({ autoCreate: true, autoUpdate: true }) declare updatedAt: DateTime

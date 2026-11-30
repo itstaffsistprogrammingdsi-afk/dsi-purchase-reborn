@@ -1,7 +1,18 @@
 import type { AiPurchaseItem, SupplierPurchase } from '#types/model.type'
 import { router } from '@inertiajs/react'
-import { Alert, Button, Form, Input, InputNumber, Modal, Space, Tag, Typography } from 'antd'
-import { ArrowLeft, Camera, CheckCircle2, Plus, Ruler } from 'lucide-react'
+import {
+  Alert,
+  Button,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Space,
+  Tag,
+  Typography,
+} from 'antd'
+import { ArrowLeft, Camera, CheckCircle2, Plus, Ruler, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ProductCategorySelect } from '~/components/selects/product-category-select'
 import { CameraCaptureModal, type CaptureResult } from '~/components/measure/camera_capture_modal'
@@ -23,6 +34,14 @@ type Pending = {
   measure: MeasureSavePayload
 }
 
+type QuickPhoto = {
+  id: string
+  file: File
+  previewUrl: string
+  type: 'main' | 'measure' | 'label' | 'detail' | 'other'
+  primary: boolean
+}
+
 type CheckValues = {
   name: string
   code?: string
@@ -38,6 +57,8 @@ export function QuickCapturePage({ purchase }: Props) {
   const { message } = useMessage()
   const [items, setItems] = useState<AiPurchaseItem[]>(purchase.aiItems ?? [])
   const [captureOpen, setCaptureOpen] = useState(false)
+  const [extraCaptureOpen, setExtraCaptureOpen] = useState(false)
+  const [photos, setPhotos] = useState<QuickPhoto[]>([])
   const [pending, setPending] = useState<Pending | null>(null)
   const [checkOpen, setCheckOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -48,17 +69,49 @@ export function QuickCapturePage({ purchase }: Props) {
   }, [purchase.aiItems])
 
   const totalPhotos = useMemo(
-    () => items.reduce((total, item) => total + (item.frontImage ? 1 : 0), 0),
+    () =>
+      items.reduce((total, item) => total + (item.photos?.length ?? (item.frontImage ? 1 : 0)), 0),
     [items]
   )
+
+  const revokePhotos = (list: QuickPhoto[]) => {
+    for (const photo of list) URL.revokeObjectURL(photo.previewUrl)
+  }
 
   const onCaptured = (capture: CaptureResult) => {
     setCaptureOpen(false)
     const previewUrl = URL.createObjectURL(capture.file)
+    setPhotos([
+      {
+        id: crypto.randomUUID(),
+        file: capture.file,
+        previewUrl,
+        type: 'measure',
+        primary: true,
+      },
+    ])
     setPending({
       capture: { ...capture, previewUrl },
       measure: null as unknown as MeasureSavePayload,
     })
+  }
+
+  const onExtraCaptured = (capture: CaptureResult) => {
+    setExtraCaptureOpen(false)
+    if (photos.length >= 10) {
+      message.warning('Maksimal 10 foto per produk.')
+      return
+    }
+    setPhotos((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        file: capture.file,
+        previewUrl: URL.createObjectURL(capture.file),
+        type: 'detail',
+        primary: false,
+      },
+    ])
   }
 
   const openCheck = (measure: MeasureSavePayload) => {
@@ -90,7 +143,17 @@ export function QuickCapturePage({ purchase }: Props) {
     setSaving(true)
     try {
       const formData = new FormData()
-      formData.append('photo', pending.capture.file)
+      for (const photo of photos) formData.append('photos', photo.file)
+      formData.append('photoTypes', JSON.stringify(photos.map((photo) => photo.type)))
+      formData.append(
+        'primaryIndex',
+        String(
+          Math.max(
+            0,
+            photos.findIndex((photo) => photo.primary)
+          )
+        )
+      )
       formData.append('name', values.name.trim())
       if (values.code?.trim()) formData.append('code', values.code.trim())
       formData.append('categoryId', values.categoryId)
@@ -132,7 +195,8 @@ export function QuickCapturePage({ purchase }: Props) {
       setItems((current) => [...current, data])
       message.success('Produk tersimpan')
       setCheckOpen(false)
-      if (pending.capture.previewUrl) URL.revokeObjectURL(pending.capture.previewUrl)
+      revokePhotos(photos)
+      setPhotos([])
       setPending(null)
       if (next) {
         setCaptureOpen(true)
@@ -147,7 +211,8 @@ export function QuickCapturePage({ purchase }: Props) {
   }
 
   const cancelPending = () => {
-    if (pending?.capture.previewUrl) URL.revokeObjectURL(pending.capture.previewUrl)
+    revokePhotos(photos)
+    setPhotos([])
     setPending(null)
     setCheckOpen(false)
   }
@@ -237,13 +302,22 @@ export function QuickCapturePage({ purchase }: Props) {
         onCaptured={onCaptured}
       />
 
+      <CameraCaptureModal
+        open={extraCaptureOpen}
+        side="front"
+        label="Foto tambahan"
+        onCancel={() => setExtraCaptureOpen(false)}
+        onCaptured={onExtraCaptured}
+      />
+
       <MeasureWorkspaceModal
         open={Boolean(pending && !checkOpen)}
         imageUrl={pending?.capture.previewUrl ?? null}
         side="front"
         unit="cm"
         onCancel={() => {
-          if (pending?.capture.previewUrl) URL.revokeObjectURL(pending.capture.previewUrl)
+          revokePhotos(photos)
+          setPhotos([])
           setPending(null)
         }}
         onSave={async (measure) => openCheck(measure)}
@@ -259,9 +333,76 @@ export function QuickCapturePage({ purchase }: Props) {
         className="quick-check-modal"
       >
         <Form form={form} layout="vertical" requiredMark={false}>
-          {pending?.capture.previewUrl && (
-            <img src={pending.capture.previewUrl} alt="Foto produk" className="quick-check-photo" />
-          )}
+          <div className="quick-photo-gallery">
+            <div className="quick-photo-head">
+              <strong>Foto ({photos.length}/10)</strong>
+              <Button
+                size="small"
+                icon={<Camera size={14} />}
+                disabled={photos.length >= 10}
+                onClick={() => setExtraCaptureOpen(true)}
+              >
+                Tambah Foto
+              </Button>
+            </div>
+            <div className="quick-photo-grid">
+              {photos.map((photo, index) => (
+                <div
+                  key={photo.id}
+                  className={`quick-photo-card${photo.primary ? ' is-primary' : ''}`}
+                >
+                  <img src={photo.previewUrl} alt={`Foto ${index + 1}`} />
+                  {index === 0 ? (
+                    <Tag color="purple" className="quick-photo-type">
+                      Ukur
+                    </Tag>
+                  ) : (
+                    <Select
+                      size="small"
+                      value={photo.type}
+                      className="quick-photo-type"
+                      options={[
+                        { value: 'label', label: 'Label' },
+                        { value: 'detail', label: 'Detail' },
+                        { value: 'other', label: 'Lainnya' },
+                        { value: 'main', label: 'Utama' },
+                      ]}
+                      onChange={(type) =>
+                        setPhotos((current) =>
+                          current.map((item) => (item.id === photo.id ? { ...item, type } : item))
+                        )
+                      }
+                    />
+                  )}
+                  <div className="quick-photo-actions">
+                    <Button
+                      size="small"
+                      type={photo.primary ? 'primary' : 'text'}
+                      onClick={() =>
+                        setPhotos((current) =>
+                          current.map((item) => ({ ...item, primary: item.id === photo.id }))
+                        )
+                      }
+                    >
+                      Utama
+                    </Button>
+                    {index > 0 && (
+                      <Button
+                        size="small"
+                        type="text"
+                        danger
+                        icon={<Trash2 size={13} />}
+                        onClick={() => {
+                          URL.revokeObjectURL(photo.previewUrl)
+                          setPhotos((current) => current.filter((item) => item.id !== photo.id))
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
           <Form.Item
             label="Nama produk"
             name="name"
