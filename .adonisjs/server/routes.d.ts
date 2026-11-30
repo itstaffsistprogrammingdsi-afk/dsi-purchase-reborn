@@ -187,6 +187,7 @@ export type ScannedRoutes = {
     'api.ai_purchases.store_attachment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.delete_attachment': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'attachmentId': ParamValue} }
     'api.ai_purchases.scan_label': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.ai_purchases.items_page': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.quick_store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.update_item': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
@@ -499,6 +500,7 @@ export type ScannedRoutes = {
     'api.ai_purchases.list': { paramsTuple?: []; params?: {} }
     'api.ai_purchases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.export_excel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.ai_purchases.items_page': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.candidates': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
     'api.suppliers.index': { paramsTuple?: []; params?: {} }
     'api.suppliers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -689,6 +691,7 @@ export type ScannedRoutes = {
     'api.ai_purchases.list': { paramsTuple?: []; params?: {} }
     'api.ai_purchases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.export_excel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.ai_purchases.items_page': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.candidates': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
     'api.suppliers.index': { paramsTuple?: []; params?: {} }
     'api.suppliers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

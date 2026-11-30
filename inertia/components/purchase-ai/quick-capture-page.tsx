@@ -1,4 +1,5 @@
 import type { AiPurchaseItem, SupplierPurchase } from '#types/model.type'
+import type { PaginatedResponse } from '#types/lucid.type'
 import { router } from '@inertiajs/react'
 import {
   Alert,
@@ -29,6 +30,7 @@ import { getApiError } from './purchase-ai-utils'
 
 type Props = {
   purchase: SupplierPurchase
+  items: PaginatedResponse<AiPurchaseItem>
 }
 
 type Pending = {
@@ -59,9 +61,11 @@ type CheckValues = {
   notes?: string
 }
 
-export function QuickCapturePage({ purchase }: Props) {
+export function QuickCapturePage({ purchase, items: initialItems }: Props) {
   const { message } = useMessage()
-  const [items, setItems] = useState<AiPurchaseItem[]>(purchase.aiItems ?? [])
+  const [items, setItems] = useState<AiPurchaseItem[]>(initialItems.data)
+  const [meta, setMeta] = useState(initialItems.meta)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [captureOpen, setCaptureOpen] = useState(false)
   const [extraCaptureOpen, setExtraCaptureOpen] = useState(false)
   const [photos, setPhotos] = useState<QuickPhoto[]>([])
@@ -77,10 +81,6 @@ export function QuickCapturePage({ purchase }: Props) {
   const [scanning, setScanning] = useState(false)
   const [scanError, setScanError] = useState<string | null>(null)
   const [form] = Form.useForm<CheckValues>()
-
-  useEffect(() => {
-    setItems(purchase.aiItems ?? [])
-  }, [purchase.aiItems])
 
   const refreshLocal = async () => {
     setLocalItems(await listQuickItems(purchase.id))
@@ -370,6 +370,7 @@ export function QuickCapturePage({ purchase }: Props) {
           formData
         )
         setItems((current) => [...current, data])
+        setMeta((current) => ({ ...current, total: current.total + 1 }))
         message.success('Produk tersimpan')
         finish()
       } catch (error) {
@@ -408,8 +409,8 @@ export function QuickCapturePage({ purchase }: Props) {
             Catat Produk Cepat
           </Typography.Title>
           <Typography.Text type="secondary">
-            {purchase.supplier?.name ?? 'Pembelian'} · {items.length + localItems.length} produk ·{' '}
-            {totalPhotos} foto
+            {purchase.supplier?.name ?? 'Pembelian'} · {meta.total + localItems.length} produk ·{' '}
+            {totalPhotos} foto terlihat
           </Typography.Text>
         </div>
         <Tag color="green">Tanpa AI</Tag>
@@ -496,6 +497,29 @@ export function QuickCapturePage({ purchase }: Props) {
               )
             })}
           </>
+        )}
+        {meta.currentPage < meta.lastPage && (
+          <Button
+            block
+            loading={loadingMore}
+            onClick={async () => {
+              setLoadingMore(true)
+              try {
+                const { data } = await axiosIns.get<PaginatedResponse<AiPurchaseItem>>(
+                  `/api/purchase-ai/${purchase.id}/items`,
+                  { params: { page: meta.currentPage + 1, limit: meta.perPage } }
+                )
+                setItems((current) => [...current, ...data.data])
+                setMeta(data.meta)
+              } catch (error) {
+                message.error(getApiError(error))
+              } finally {
+                setLoadingMore(false)
+              }
+            }}
+          >
+            Muat produk berikutnya ({meta.total - items.length} lagi)
+          </Button>
         )}
       </div>
 

@@ -283,6 +283,7 @@ router
           'deleteAttachment',
         ])
         router.post('/purchase-ai/:id/scan-label', [AiPurchasesController, 'scanLabel'])
+        router.get('/purchase-ai/:id/items', [AiPurchasesController, 'itemsPage'])
         router.post('/purchase-ai/:id/items/quick', [AiPurchasesController, 'quickStoreItem'])
         router.post('/purchase-ai/:id/items', [AiPurchasesController, 'storeItem'])
         router.put('/purchase-ai/:id/items/:itemId', [AiPurchasesController, 'updateItem'])

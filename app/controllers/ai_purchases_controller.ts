@@ -503,8 +503,22 @@ export default class AiPurchasesController {
 
   async quickPage({ inertia, params, bouncer }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('view')
-    const purchase = await this.getPurchase(params.id)
-    return inertia.render('purchase-ai/quick', { purchase: purchase.serialize() })
+    const purchase = await SupplierPurchase.query()
+      .where('id', params.id)
+      .preload('supplier')
+      .firstOrFail()
+    const items = await this.itemQuery(params.id).paginate(1, 30)
+    return inertia.render('purchase-ai/quick', {
+      purchase: purchase.serialize(),
+      items: items.serialize(),
+    })
+  }
+
+  async itemsPage({ params, request, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    const page = Math.max(1, Number(request.input('page', 1)) || 1)
+    const limit = Math.min(50, Math.max(10, Number(request.input('limit', 30)) || 30))
+    return this.itemQuery(params.id).paginate(page, limit)
   }
 
   async quickStoreItem({ params, request, response, bouncer, auth }: HttpContext) {
@@ -851,6 +865,20 @@ export default class AiPurchasesController {
         message: error instanceof Error ? error.message : 'Gagal membuat kode barang',
       })
     }
+  }
+
+  private itemQuery(purchaseId: string) {
+    return AiPurchaseItem.query()
+      .where('supplierPurchaseId', purchaseId)
+      .preload('frontImage')
+      .preload('sideImage')
+      .preload('backImage')
+      .preload('leftImage')
+      .preload('topImage')
+      .preload('bottomImage')
+      .preload('photos', (photos) => photos.orderBy('sortOrder', 'asc'))
+      .preload('selectedProduct', (product) => product.preload('frontImage').preload('sideImage'))
+      .orderBy('createdAt', 'asc')
   }
 
   private getItem(id: string) {
