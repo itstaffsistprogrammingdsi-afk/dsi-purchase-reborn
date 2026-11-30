@@ -271,6 +271,7 @@ router
         router.get('/purchase-ai', [AiPurchasesController, 'list'])
         router.post('/purchase-ai', [AiPurchasesController, 'create'])
         router.get('/purchase-ai/:id', [AiPurchasesController, 'show'])
+        router.get('/purchase-ai/:id/excel', [AiPurchasesController, 'exportExcel'])
         router.put('/purchase-ai/:id', [AiPurchasesController, 'update'])
         router.put('/purchase-ai/:id/additional-info', [
           AiPurchasesController,

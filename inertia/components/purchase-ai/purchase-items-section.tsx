@@ -1,7 +1,7 @@
 import type { AiPurchaseItem, PurchaseDetail } from '#types/model.type'
 import { router } from '@inertiajs/react'
 import { Alert, Button, Card, Image, List, Space } from 'antd'
-import { Camera } from 'lucide-react'
+import { Camera, Download } from 'lucide-react'
 import { AddPurchaseItem } from './add-purchase-item'
 import { PurchaseItemCard } from './purchase-item-card'
 import type { PurchaseMutationCallback } from './purchase-ai-types'
@@ -24,17 +24,25 @@ export function PurchaseItemsSection(props: Props) {
     <Card
       title="Produk yang dibeli"
       extra={
-        !readonly ? (
-          <Space wrap>
-            <Button
-              icon={<Camera size={16} />}
-              onClick={() => router.visit(`/purchase-ai/${purchaseId}/quick`)}
-            >
-              Catat Cepat
-            </Button>
-            <AddPurchaseItem purchaseId={purchaseId} onSaved={onSaved} />
-          </Space>
-        ) : null
+        <Space wrap>
+          {!readonly && (
+            <>
+              <Button
+                icon={<Camera size={16} />}
+                onClick={() => router.visit(`/purchase-ai/${purchaseId}/quick`)}
+              >
+                Catat Cepat
+              </Button>
+              <AddPurchaseItem purchaseId={purchaseId} onSaved={onSaved} />
+            </>
+          )}
+          <Button
+            icon={<Download size={16} />}
+            onClick={() => window.location.assign(`/api/purchase-ai/${purchaseId}/excel`)}
+          >
+            Excel
+          </Button>
+        </Space>
       }
     >
       <PurchaseItemsContent

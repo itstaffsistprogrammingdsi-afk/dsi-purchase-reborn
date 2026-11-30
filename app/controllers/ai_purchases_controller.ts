@@ -29,6 +29,8 @@ import {
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
+import * as XLSX from 'xlsx'
+import ProductCategory from '#models/product_category'
 
 export default class AiPurchasesController {
   async purchasesIndex({ inertia, request, bouncer }: HttpContext) {
@@ -341,6 +343,135 @@ export default class AiPurchasesController {
     }
     await item.save()
     return this.getItem(item.id)
+  }
+
+  async exportExcel({ params, request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    const purchase = await this.getPurchase(params.id)
+    const categories = await ProductCategory.all()
+    const categoryNames = new Map(categories.map((category) => [category.id, category.name]))
+    const origin = `${request.protocol()}://${request.host()}`
+
+    const rows: unknown[][] = [
+      [
+        'No',
+        'Nama Produk',
+        'Kode/SKU',
+        'Kategori',
+        'Qty',
+        'Harga Satuan',
+        'Mata Uang',
+        'Subtotal',
+        'Panjang (cm)',
+        'Lebar (cm)',
+        'Tinggi (cm)',
+        'Diameter (cm)',
+        'Metode Dimensi',
+        'Sumber P/L/T',
+        'Pembanding',
+        'Skala px/mm',
+        'Akurasi',
+        'Mode Input',
+        'Status',
+        'Jumlah Foto',
+        'Link Foto',
+        'Catatan',
+      ],
+    ]
+
+    purchase.aiItems.forEach((item, index) => {
+      const prediction = (item.editedResult ?? item.aiResult ?? {}) as Record<string, any>
+      const measurement = (item.measurement ?? {}) as Record<string, any>
+      const entryMode = prediction.entryMode === 'quick' ? 'Quick (tanpa AI)' : 'AI'
+      const method =
+        measurement.method === 'manual_photo'
+          ? 'Diukur di foto'
+          : measurement.method === 'arcore'
+            ? 'ARCore'
+            : measurement.method === 'manual'
+              ? 'Manual'
+              : prediction.lengthCm || prediction.widthCm || prediction.heightCm
+                ? 'Estimasi AI'
+                : 'Belum ada'
+      const photos = (item.photos ?? []).length
+        ? item.photos!
+        : [
+            item.frontImage,
+            item.sideImage,
+            item.backImage,
+            item.leftImage,
+            item.topImage,
+            item.bottomImage,
+          ].filter(Boolean)
+      const photoLinks = photos
+        .map((photo: any) => `${origin}/${String(photo.path).replace(/^\/+/, '')}`)
+        .join('\n')
+
+      rows.push([
+        index + 1,
+        prediction.name ?? '',
+        prediction.code ?? '',
+        prediction.categoryId
+          ? (categoryNames.get(prediction.categoryId) ?? prediction.categoryId)
+          : '',
+        item.qty,
+        Number(item.pricePerUnit),
+        purchase.currency,
+        Number(item.qty) * Number(item.pricePerUnit),
+        measurement.lengthCm ?? prediction.lengthCm ?? '',
+        measurement.widthCm ?? prediction.widthCm ?? '',
+        measurement.heightCm ?? prediction.heightCm ?? '',
+        measurement.diameterCm ?? '',
+        method,
+        method,
+        measurement.reference?.label ?? measurement.referenceType ?? '',
+        measurement.scalePxPerMm ?? '',
+        measurement.accuracyPct ? `${measurement.accuracyPct}%` : (measurement.accuracyCm ?? ''),
+        entryMode,
+        item.status,
+        photos.length,
+        photoLinks,
+        prediction.description ?? '',
+      ])
+    })
+
+    const worksheet = XLSX.utils.aoa_to_sheet(rows)
+    worksheet['!cols'] = [
+      { wch: 5 },
+      { wch: 32 },
+      { wch: 18 },
+      { wch: 22 },
+      { wch: 8 },
+      { wch: 14 },
+      { wch: 10 },
+      { wch: 14 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 28 },
+      { wch: 14 },
+      { wch: 12 },
+      { wch: 18 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 55 },
+      { wch: 34 },
+    ]
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Produk Purchase')
+    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' })
+    response.header(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response.header(
+      'Content-Disposition',
+      `attachment; filename="purchase-${purchase.internalNumber || purchase.id}.xlsx"`
+    )
+    return response.send(buffer)
   }
 
   async quickPage({ inertia, params, bouncer }: HttpContext) {

@@ -25,6 +25,23 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 - Kode/SKU opsional; jika kosong, finalisasi memakai kode produk otomatis.
 - Kategori **opsional**; finalisasi tetap bisa membuat produk tanpa kategori.
 
+## Export Excel
+
+- Tombol **Excel** tersedia di kartu produk purchase.
+- Endpoint: `GET /api/purchase-ai/:id/excel`
+- Kolom: nama, kode/SKU, kategori, qty, harga, subtotal, P/L/T, diameter, metode/sumber dimensi, pembanding, skala px/mm, akurasi, mode input, status, jumlah foto, link foto, catatan.
+- File `.xlsx` dihasilkan server memakai SheetJS.
+
+## Finalisasi
+
+Finalisasi purchase sudah diuji end-to-end dengan produk quick:
+
+- item quick `status=succeeded`,
+- foto dipindahkan ke produk,
+- dimensi produk terisi 20 × 10 × 5 cm,
+- purchase menjadi `finalized`,
+- satu purchase detail dibuat.
+
 ## Batasan tahap ini
 
 - Multi-foto maksimal 10 sudah tersedia; tambah foto dilakukan dari layar Cek & Simpan.

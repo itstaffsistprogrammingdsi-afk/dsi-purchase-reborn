@@ -181,6 +181,7 @@ export type ScannedRoutes = {
     'api.ai_purchases.list': { paramsTuple?: []; params?: {} }
     'api.ai_purchases.create': { paramsTuple?: []; params?: {} }
     'api.ai_purchases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.ai_purchases.export_excel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.update_additional_info': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.store_attachment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -496,6 +497,7 @@ export type ScannedRoutes = {
     'api.measurements.export_csv': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.list': { paramsTuple?: []; params?: {} }
     'api.ai_purchases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.ai_purchases.export_excel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.candidates': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
     'api.suppliers.index': { paramsTuple?: []; params?: {} }
     'api.suppliers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -685,6 +687,7 @@ export type ScannedRoutes = {
     'api.measurements.export_csv': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.list': { paramsTuple?: []; params?: {} }
     'api.ai_purchases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.ai_purchases.export_excel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.candidates': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
     'api.suppliers.index': { paramsTuple?: []; params?: {} }
     'api.suppliers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
