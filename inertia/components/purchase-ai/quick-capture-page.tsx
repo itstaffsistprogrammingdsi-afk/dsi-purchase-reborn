@@ -12,7 +12,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
-import { ArrowLeft, Camera, CheckCircle2, Plus, Ruler, Trash2 } from 'lucide-react'
+import { ArrowLeft, Camera, CheckCircle2, Plus, Ruler, ScanText, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ProductCategorySelect } from '~/components/selects/product-category-select'
 import { CameraCaptureModal, type CaptureResult } from '~/components/measure/camera_capture_modal'
@@ -73,6 +73,9 @@ export function QuickCapturePage({ purchase }: Props) {
     typeof navigator === 'undefined' ? true : navigator.onLine
   )
   const [syncing, setSyncing] = useState(false)
+  const [labelOpen, setLabelOpen] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  const [scanError, setScanError] = useState<string | null>(null)
   const [form] = Form.useForm<CheckValues>()
 
   useEffect(() => {
@@ -183,6 +186,57 @@ export function QuickCapturePage({ purchase }: Props) {
       notes: '',
     })
     setCheckOpen(true)
+  }
+
+  const scanLabel = async (capture: CaptureResult) => {
+    setLabelOpen(false)
+    setScanError(null)
+    if (photos.length < 10) {
+      setPhotos((current) => [
+        ...current,
+        {
+          id: crypto.randomUUID(),
+          file: capture.file,
+          previewUrl: URL.createObjectURL(capture.file),
+          type: 'label',
+          primary: false,
+        },
+      ])
+    }
+    setScanning(true)
+    try {
+      const body = new FormData()
+      body.append('photo', capture.file)
+      const { data } = await axiosIns.post<{
+        name?: string | null
+        code?: string | null
+        lengthCm?: number | null
+        widthCm?: number | null
+        heightCm?: number | null
+        priceRmb?: number | null
+        moq?: number | null
+        notes?: string | null
+        confidence?: number | null
+      }>(`/api/purchase-ai/${purchase.id}/scan-label`, body)
+      const values: Partial<CheckValues> = {}
+      if (data.name) values.name = data.name
+      if (data.code) values.code = data.code
+      if (data.lengthCm) values.lengthCm = data.lengthCm
+      if (data.widthCm) values.widthCm = data.widthCm
+      if (data.heightCm) values.heightCm = data.heightCm
+      if (data.priceRmb !== null && data.priceRmb !== undefined) values.pricePerUnit = data.priceRmb
+      if (data.moq) values.moq = data.moq
+      if (data.notes) values.notes = data.notes
+      form.setFieldsValue(values)
+      message.success(
+        `Label terbaca${data.confidence ? ` (${Math.round(data.confidence * 100)}%)` : ''}. Periksa dan edit jika perlu.`
+      )
+    } catch (error) {
+      setScanError(getApiError(error))
+      message.warning('Scan label gagal. Isi manual tetap bisa dipakai.')
+    } finally {
+      setScanning(false)
+    }
   }
 
   const copyPrevious = () => {
@@ -475,6 +529,14 @@ export function QuickCapturePage({ purchase }: Props) {
         onCaptured={onExtraCaptured}
       />
 
+      <CameraCaptureModal
+        open={labelOpen}
+        side="front"
+        label="Scan Label"
+        onCancel={() => setLabelOpen(false)}
+        onCaptured={scanLabel}
+      />
+
       <MeasureWorkspaceModal
         open={Boolean(pending && !checkOpen)}
         imageUrl={pending?.capture.previewUrl ?? null}
@@ -498,14 +560,35 @@ export function QuickCapturePage({ purchase }: Props) {
         className="quick-check-modal"
       >
         <Form form={form} layout="vertical" requiredMark={false}>
-          <Button
-            size="small"
-            style={{ marginBottom: 10 }}
-            disabled={items.length === 0 && localItems.length === 0}
-            onClick={copyPrevious}
-          >
-            Salin dari produk sebelumnya
-          </Button>
+          <Space wrap style={{ marginBottom: 10 }}>
+            <Button
+              size="small"
+              icon={<ScanText size={14} />}
+              loading={scanning}
+              disabled={!online || photos.length >= 10}
+              onClick={() => setLabelOpen(true)}
+            >
+              Scan Label
+            </Button>
+            <Button
+              size="small"
+              disabled={items.length === 0 && localItems.length === 0}
+              onClick={copyPrevious}
+            >
+              Salin dari produk sebelumnya
+            </Button>
+          </Space>
+          {scanError && (
+            <Alert
+              type="warning"
+              showIcon
+              closable
+              style={{ marginBottom: 10 }}
+              title="Scan label tidak berhasil"
+              description={scanError}
+              onClose={() => setScanError(null)}
+            />
+          )}
           <div className="quick-photo-gallery">
             <div className="quick-photo-head">
               <strong>Foto ({photos.length}/10)</strong>

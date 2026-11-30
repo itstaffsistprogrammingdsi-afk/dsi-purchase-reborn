@@ -25,6 +25,17 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 - Kode/SKU opsional; jika kosong, finalisasi memakai kode produk otomatis.
 - Kategori **opsional**; finalisasi tetap bisa membuat produk tanpa kategori.
 
+## Scan Label (opsional)
+
+- Tombol **Scan Label** di layar Cek & Simpan.
+- Foto label dikirim ke endpoint AI vision:
+  `POST /api/purchase-ai/:id/scan-label`
+- AI membaca teks Mandarin/Inggris: nama, kode, ukuran (cm), harga RMB, MOQ, catatan.
+- Hasil mengisi field dan selalu bisa diedit.
+- Foto label ikut masuk galeri sebagai tipe `label`.
+- Jika AI mati/diblokir/offline, muncul peringatan dan alur manual tetap jalan.
+- Scan hanya aktif saat online.
+
 ## Export Excel
 
 - Tombol **Excel** tersedia di kartu produk purchase.

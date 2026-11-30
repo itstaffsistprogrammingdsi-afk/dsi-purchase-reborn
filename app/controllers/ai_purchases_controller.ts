@@ -29,6 +29,7 @@ import {
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
+import { LabelScanService } from '#services/label_scan_service'
 import * as XLSX from 'xlsx'
 import ProductCategory from '#models/product_category'
 
@@ -343,6 +344,30 @@ export default class AiPurchasesController {
     }
     await item.save()
     return this.getItem(item.id)
+  }
+
+  async scanLabel({ request, response, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const file = request.file('photo', {
+      size: '10mb',
+      extnames: ['jpg', 'jpeg', 'png', 'webp'],
+    })
+    if (!file?.isValid) {
+      return response.badRequest({
+        message: 'Foto label wajib JPG, PNG, atau WebP maksimal 10 MB.',
+      })
+    }
+    try {
+      return await LabelScanService.scan(file)
+    } catch (error) {
+      return response.status(503).send({
+        message:
+          error instanceof Error &&
+          /belum dikonfigurasi|terlalu besar|tidak terbaca/i.test(error.message)
+            ? error.message
+            : 'Scan label gagal. Periksa koneksi/AI atau isi field secara manual.',
+      })
+    }
   }
 
   async exportExcel({ params, request, response, bouncer }: HttpContext) {

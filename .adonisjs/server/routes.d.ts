@@ -186,6 +186,7 @@ export type ScannedRoutes = {
     'api.ai_purchases.update_additional_info': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.store_attachment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.delete_attachment': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'attachmentId': ParamValue} }
+    'api.ai_purchases.scan_label': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.quick_store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.update_item': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
@@ -805,6 +806,7 @@ export type ScannedRoutes = {
     'api.measurements.reopen': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.create': { paramsTuple?: []; params?: {} }
     'api.ai_purchases.store_attachment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.ai_purchases.scan_label': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.quick_store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.retry_item': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
