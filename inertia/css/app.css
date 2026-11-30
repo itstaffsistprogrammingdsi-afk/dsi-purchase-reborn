@@ -2894,3 +2894,13 @@ body {
     min-height: 44px;
   }
 }
+
+.quick-capture-item.is-local {
+  border-color: #fdba74;
+  background: #fffaf2;
+}
+
+.quick-capture-item.is-local .quick-capture-thumb {
+  color: #c2410c;
+  background: #ffedd5;
+}

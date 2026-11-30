@@ -13,6 +13,8 @@ export type MeasurementReferenceOption = {
   isVerified?: boolean
 }
 
+const CACHE_KEY = 'dsi.measure.references.v1'
+
 const fallback: MeasurementReferenceOption[] = REFERENCES.map((reference) => ({
   id: reference.id,
   name: reference.label,
@@ -22,8 +24,22 @@ const fallback: MeasurementReferenceOption[] = REFERENCES.map((reference) => ({
   lengthMm: 'lengthMm' in reference ? reference.lengthMm : undefined,
 }))
 
+function readCache(): MeasurementReferenceOption[] | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const value = window.localStorage.getItem(CACHE_KEY)
+    if (!value) return null
+    const parsed = JSON.parse(value)
+    return Array.isArray(parsed) && parsed.length ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 export function useMeasurementReferences(open: boolean) {
-  const [references, setReferences] = useState<MeasurementReferenceOption[]>(fallback)
+  const [references, setReferences] = useState<MeasurementReferenceOption[]>(
+    () => readCache() ?? fallback
+  )
 
   useEffect(() => {
     if (!open) return
@@ -51,7 +67,14 @@ export function useMeasurementReferences(open: boolean) {
             kind: 'rect',
           })
         }
-        if (mapped.length) setReferences(mapped)
+        if (mapped.length) {
+          setReferences(mapped)
+          try {
+            window.localStorage.setItem(CACHE_KEY, JSON.stringify(mapped))
+          } catch {
+            // Cache penuh/private mode; fallback tetap berjalan.
+          }
+        }
       })
       .catch(() => undefined)
     return () => {

@@ -23,6 +23,8 @@ import {
 import { useMessage } from '~/context/message_provider'
 import axiosIns from '~/helpers/axios'
 import { formatMm } from '~/lib/measure-core'
+import { listQuickItems, saveQuickItem, type QuickOutboxItem } from '~/lib/offline/db'
+import { syncQuickItems } from '~/lib/offline/sync'
 import { getApiError } from './purchase-ai-utils'
 
 type Props = {
@@ -30,6 +32,7 @@ type Props = {
 }
 
 type Pending = {
+  clientId: string
   capture: CaptureResult
   measure: MeasureSavePayload
 }
@@ -62,11 +65,54 @@ export function QuickCapturePage({ purchase }: Props) {
   const [pending, setPending] = useState<Pending | null>(null)
   const [checkOpen, setCheckOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [localItems, setLocalItems] = useState<QuickOutboxItem[]>([])
+  const [online, setOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  )
+  const [syncing, setSyncing] = useState(false)
   const [form] = Form.useForm<CheckValues>()
 
   useEffect(() => {
     setItems(purchase.aiItems ?? [])
   }, [purchase.aiItems])
+
+  const refreshLocal = async () => {
+    setLocalItems(await listQuickItems(purchase.id))
+  }
+
+  const syncNow = async () => {
+    if (!navigator.onLine) return
+    setSyncing(true)
+    try {
+      const result = await syncQuickItems()
+      await refreshLocal()
+      if (result.synced > 0) {
+        message.success(`${result.synced} produk offline tersinkron`)
+        router.reload({ only: ['purchase'] })
+      }
+      if (result.errors.length) message.error(result.errors[0])
+    } catch (error) {
+      message.error(getApiError(error))
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  useEffect(() => {
+    const updateOnline = () => {
+      setOnline(navigator.onLine)
+      if (navigator.onLine) void syncNow()
+    }
+    void refreshLocal()
+    if (navigator.onLine) void syncNow()
+    window.addEventListener('online', updateOnline)
+    window.addEventListener('offline', updateOnline)
+    return () => {
+      window.removeEventListener('online', updateOnline)
+      window.removeEventListener('offline', updateOnline)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [purchase.id])
 
   const totalPhotos = useMemo(
     () =>
@@ -91,6 +137,7 @@ export function QuickCapturePage({ purchase }: Props) {
       },
     ])
     setPending({
+      clientId: crypto.randomUUID(),
       capture: { ...capture, previewUrl },
       measure: null as unknown as MeasureSavePayload,
     })
@@ -141,67 +188,100 @@ export function QuickCapturePage({ purchase }: Props) {
       return
     }
     setSaving(true)
-    try {
-      const formData = new FormData()
-      for (const photo of photos) formData.append('photos', photo.file)
-      formData.append('photoTypes', JSON.stringify(photos.map((photo) => photo.type)))
-      formData.append(
-        'primaryIndex',
-        String(
-          Math.max(
-            0,
-            photos.findIndex((photo) => photo.primary)
-          )
-        )
-      )
-      formData.append('name', values.name.trim())
-      if (values.code?.trim()) formData.append('code', values.code.trim())
-      formData.append('categoryId', values.categoryId)
-      formData.append('qty', String(values.qty))
-      formData.append('pricePerUnit', String(values.pricePerUnit))
-      formData.append('lengthCm', String(values.lengthCm || 0))
-      formData.append('widthCm', String(values.widthCm || 0))
-      formData.append('heightCm', String(values.heightCm || 0))
-      formData.append(
-        'measurement',
-        JSON.stringify({
-          lengthCm: values.lengthCm || undefined,
-          widthCm: values.widthCm || undefined,
-          heightCm: values.heightCm || undefined,
-          accuracyCm: pending.measure.accuracyPct
-            ? Number(
-                (
-                  (Math.max(values.lengthCm, values.widthCm, values.heightCm, 1) *
-                    pending.measure.accuracyPct) /
-                  100
-                ).toFixed(2)
-              )
-            : undefined,
-          accuracyPct: pending.measure.accuracyPct,
-          method: 'manual_photo',
-          scalePxPerMm: pending.measure.scalePxPerMm,
-          referenceType: pending.measure.referenceType,
-          referenceWidthMm: pending.measure.referenceWidthMm,
-          referenceHeightMm: pending.measure.referenceHeightMm,
-          reference: pending.measure.points,
-          measuredAt: new Date().toISOString(),
-        })
-      )
 
-      const { data } = await axiosIns.post<AiPurchaseItem>(
-        `/api/purchase-ai/${purchase.id}/items/quick`,
-        formData
-      )
-      setItems((current) => [...current, data])
-      message.success('Produk tersimpan')
+    const finish = () => {
       setCheckOpen(false)
       revokePhotos(photos)
       setPhotos([])
       setPending(null)
-      if (next) {
-        setCaptureOpen(true)
-      } else {
-        router.visit(`/purchase-ai/${purchase.id}`)
+      if (next) setCaptureOpen(true)
+      else router.visit(`/purchase-ai/${purchase.id}`)
+    }
+
+    const fields: Record<string, string> = {
+      name: values.name.trim(),
+      categoryId: values.categoryId,
+      qty: String(values.qty),
+      pricePerUnit: String(values.pricePerUnit || 0),
+      lengthCm: String(values.lengthCm || 0),
+      widthCm: String(values.widthCm || 0),
+      heightCm: String(values.heightCm || 0),
+      photoTypes: JSON.stringify(photos.map((photo) => photo.type)),
+      primaryIndex: String(
+        Math.max(
+          0,
+          photos.findIndex((photo) => photo.primary)
+        )
+      ),
+      measurement: JSON.stringify({
+        lengthCm: values.lengthCm || undefined,
+        widthCm: values.widthCm || undefined,
+        heightCm: values.heightCm || undefined,
+        accuracyCm: pending.measure.accuracyPct
+          ? Number(
+              (
+                (Math.max(values.lengthCm, values.widthCm, values.heightCm, 1) *
+                  pending.measure.accuracyPct) /
+                100
+              ).toFixed(2)
+            )
+          : undefined,
+        accuracyPct: pending.measure.accuracyPct,
+        method: 'manual_photo',
+        scalePxPerMm: pending.measure.scalePxPerMm,
+        referenceType: pending.measure.referenceType,
+        referenceWidthMm: pending.measure.referenceWidthMm,
+        referenceHeightMm: pending.measure.referenceHeightMm,
+        reference: pending.measure.points,
+        measuredAt: new Date().toISOString(),
+      }),
+    }
+    if (values.code?.trim()) fields.code = values.code.trim()
+
+    const queue = async () => {
+      const record: QuickOutboxItem = {
+        id: pending.clientId,
+        purchaseId: purchase.id,
+        fields,
+        photos: photos.map((photo) => ({
+          blob: photo.file,
+          fileName: `ukur-${photo.type}-${photo.id}.jpg`,
+          type: photo.type,
+        })),
+        createdAt: Date.now(),
+        attempts: 0,
+      }
+      await saveQuickItem(record)
+      setLocalItems((current) => [...current, record])
+      message.warning('Offline — produk disimpan di HP dan akan disinkronkan.')
+      finish()
+    }
+
+    try {
+      if (!navigator.onLine) {
+        await queue()
+        return
+      }
+
+      const formData = new FormData()
+      formData.append('clientId', pending.clientId)
+      for (const [key, value] of Object.entries(fields)) formData.append(key, value)
+      for (const photo of photos) formData.append('photos', photo.file)
+
+      try {
+        const { data } = await axiosIns.post<AiPurchaseItem>(
+          `/api/purchase-ai/${purchase.id}/items/quick`,
+          formData
+        )
+        setItems((current) => [...current, data])
+        message.success('Produk tersimpan')
+        finish()
+      } catch (error) {
+        if (isNetworkError(error)) {
+          await queue()
+          return
+        }
+        throw error
       }
     } catch (error) {
       message.error(getApiError(error))
@@ -232,7 +312,8 @@ export function QuickCapturePage({ purchase }: Props) {
             Catat Produk Cepat
           </Typography.Title>
           <Typography.Text type="secondary">
-            {purchase.supplier?.name ?? 'Pembelian'} · {items.length} produk · {totalPhotos} foto
+            {purchase.supplier?.name ?? 'Pembelian'} · {items.length + localItems.length} produk ·{' '}
+            {totalPhotos} foto
           </Typography.Text>
         </div>
         <Tag color="green">Tanpa AI</Tag>
@@ -246,37 +327,79 @@ export function QuickCapturePage({ purchase }: Props) {
         description="Tidak menunggu AI. Foto dan dimensi bisa langsung dipakai untuk finalisasi pembelian."
       />
 
+      {(!online || localItems.length > 0) && (
+        <div className="measure-offline-banner" style={{ marginBottom: 12 }}>
+          {online ? <ArrowLeft size={16} /> : <Tag color="orange">Offline</Tag>}
+          <div>
+            <strong>
+              {online
+                ? `${localItems.length} produk menunggu sinkron`
+                : `${localItems.length} produk tersimpan di HP`}
+            </strong>
+            <span>
+              {online
+                ? 'Klik Sinkronkan untuk mengirim ke server.'
+                : 'Foto dan data aman sampai koneksi kembali.'}
+            </span>
+          </div>
+          {online && localItems.length > 0 && (
+            <Button size="small" type="primary" loading={syncing} onClick={syncNow}>
+              Sinkronkan
+            </Button>
+          )}
+        </div>
+      )}
+
       <div className="quick-capture-list">
-        {items.length === 0 ? (
+        {items.length === 0 && localItems.length === 0 ? (
           <div className="quick-capture-empty">
             <Ruler size={40} />
             <Typography.Text strong>Belum ada produk</Typography.Text>
             <Typography.Text type="secondary">Tekan tombol di bawah untuk mulai.</Typography.Text>
           </div>
         ) : (
-          items.map((item, index) => {
-            const prediction = item.editedResult ?? item.aiResult
-            return (
-              <div key={item.id} className="quick-capture-item">
+          <>
+            {localItems.map((item) => (
+              <div key={item.id} className="quick-capture-item is-local">
                 <div className="quick-capture-thumb">
-                  {item.frontImage ? (
-                    <img src={`/${item.frontImage.path}`} alt={prediction?.name ?? 'Produk'} />
-                  ) : (
-                    <span>{index + 1}</span>
-                  )}
+                  <LocalQuickThumb item={item} />
                 </div>
                 <div className="quick-capture-name">
-                  <strong>{prediction?.name ?? `Produk ${index + 1}`}</strong>
+                  <strong>{item.fields.name}</strong>
                   <span>
-                    {formatMm((prediction?.lengthCm ?? 0) * 10, 'cm')} ×{' '}
-                    {formatMm((prediction?.widthCm ?? 0) * 10, 'cm')} ×{' '}
-                    {formatMm((prediction?.heightCm ?? 0) * 10, 'cm')}
+                    {formatMm((Number(item.fields.lengthCm) || 0) * 10, 'cm')} ×{' '}
+                    {formatMm((Number(item.fields.widthCm) || 0) * 10, 'cm')} ×{' '}
+                    {formatMm((Number(item.fields.heightCm) || 0) * 10, 'cm')} ·{' '}
+                    {item.photos.length} foto
                   </span>
                 </div>
-                <CheckCircle2 size={18} />
+                <Tag color="orange">Lokal</Tag>
               </div>
-            )
-          })
+            ))}
+            {items.map((item, index) => {
+              const prediction = item.editedResult ?? item.aiResult
+              return (
+                <div key={item.id} className="quick-capture-item">
+                  <div className="quick-capture-thumb">
+                    {item.frontImage ? (
+                      <img src={`/${item.frontImage.path}`} alt={prediction?.name ?? 'Produk'} />
+                    ) : (
+                      <span>{index + 1}</span>
+                    )}
+                  </div>
+                  <div className="quick-capture-name">
+                    <strong>{prediction?.name ?? `Produk ${index + 1}`}</strong>
+                    <span>
+                      {formatMm((prediction?.lengthCm ?? 0) * 10, 'cm')} ×{' '}
+                      {formatMm((prediction?.widthCm ?? 0) * 10, 'cm')} ×{' '}
+                      {formatMm((prediction?.heightCm ?? 0) * 10, 'cm')}
+                    </span>
+                  </div>
+                  <CheckCircle2 size={18} />
+                </div>
+              )
+            })}
+          </>
         )}
       </div>
 
@@ -413,11 +536,7 @@ export function QuickCapturePage({ purchase }: Props) {
           <Form.Item label="Kode / SKU (opsional)" name="code">
             <Input size="large" placeholder="Contoh: KBL-001" />
           </Form.Item>
-          <Form.Item
-            label="Kategori"
-            name="categoryId"
-            rules={[{ required: true, message: 'Pilih kategori.' }]}
-          >
+          <Form.Item label="Kategori (opsional)" name="categoryId">
             <ProductCategorySelect />
           </Form.Item>
           <div className="quick-check-dims">
@@ -454,4 +573,16 @@ export function QuickCapturePage({ purchase }: Props) {
       </Modal>
     </div>
   )
+}
+
+function LocalQuickThumb({ item }: { item: QuickOutboxItem }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    const blob = item.photos[0]?.blob
+    if (!blob) return
+    const objectUrl = URL.createObjectURL(blob)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [item.photos])
+  return url ? <img src={url} alt={item.fields.name} /> : <span>Lokal</span>
 }

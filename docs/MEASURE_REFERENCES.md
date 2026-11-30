@@ -43,6 +43,6 @@ Preset awal:
 ## Batasan
 
 - Foto contoh pembanding belum diunggah lewat UI.
-- Sinkronisasi offline master belum; data masih diambil dari server.
+- Master di-cache di `localStorage`; saat offline, pilihan terakhir tetap tersedia.
 - `calibrationAxes` disimpan, tetapi UI baru memakai sumbu utama (lebar/tinggi atau panjang).
 - Verifikasi hanya membatasi edit/hapus; belum ada workflow approval terpisah.

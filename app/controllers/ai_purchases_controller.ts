@@ -354,6 +354,17 @@ export default class AiPurchasesController {
     const purchase = await SupplierPurchase.findOrFail(params.id)
     if (purchase.status !== 'draft') return response.conflict({ message: 'Pembelian sudah final.' })
 
+    const clientId = String(request.input('clientId', '') ?? '').trim()
+    const validClientId =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientId)
+    if (validClientId) {
+      const existing = await AiPurchaseItem.query()
+        .where('id', clientId)
+        .where('supplierPurchaseId', purchase.id)
+        .first()
+      if (existing) return response.ok(await this.getItem(existing.id))
+    }
+
     const name = String(request.input('name', '') ?? '').trim()
     const code = String(request.input('code', '') ?? '').trim()
     const categoryId = String(request.input('categoryId', '') ?? '').trim()
@@ -361,7 +372,6 @@ export default class AiPurchasesController {
     const widthCm = Number(request.input('widthCm', 0))
     const heightCm = Number(request.input('heightCm', 0))
     if (!name) return response.badRequest({ message: 'Nama produk wajib diisi.' })
-    if (!categoryId) return response.badRequest({ message: 'Kategori produk wajib dipilih.' })
     if (![lengthCm, widthCm, heightCm].some((value) => Number.isFinite(value) && value > 0)) {
       return response.badRequest({ message: 'Isi minimal satu dimensi produk.' })
     }
@@ -406,7 +416,7 @@ export default class AiPurchasesController {
       heightCm: Number.isFinite(heightCm) && heightCm > 0 ? heightCm : null,
       color: null,
       shape: null,
-      categoryId,
+      categoryId: categoryId || null,
       typeId: null,
       unitId: null,
       confidence: {
@@ -422,6 +432,7 @@ export default class AiPurchasesController {
     }
 
     const item = await AiPurchaseItem.create({
+      id: validClientId ? clientId : undefined,
       supplierPurchaseId: purchase.id,
       qty: Math.max(1, Number(request.input('qty', 1)) || 1),
       pricePerUnit: Math.max(0, Number(request.input('pricePerUnit', 0)) || 0),

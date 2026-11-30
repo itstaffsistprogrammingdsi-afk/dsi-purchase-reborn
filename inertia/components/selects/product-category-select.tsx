@@ -9,6 +9,18 @@ import { AxiosResponse } from 'axios'
 import type { ProductCategory } from '#types/model.type'
 
 const { Text } = Typography
+const CATEGORY_CACHE_KEY = 'dsi.product-categories.v1'
+
+function readCategoryCache() {
+  if (typeof window === 'undefined') return []
+  try {
+    const value = window.localStorage.getItem(CATEGORY_CACHE_KEY)
+    const parsed = value ? JSON.parse(value) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 export function ProductCategorySelect({ value, onChange, onLabelChange }: Props) {
   const [search, setSearch] = useState<string>('')
@@ -22,9 +34,19 @@ export function ProductCategorySelect({ value, onChange, onLabelChange }: Props)
       })
       return response.data.map((d) => ({ value: d.id, label: `${d.name}` }))
     },
-    placeholderData: [],
+    placeholderData: readCategoryCache(),
+    initialData: search ? undefined : readCategoryCache(),
     // enabled: Boolean(search),
   })
+
+  useEffect(() => {
+    if (search || !data?.length) return
+    try {
+      window.localStorage.setItem(CATEGORY_CACHE_KEY, JSON.stringify(data))
+    } catch {
+      // Cache tidak tersedia; opsi online tetap berjalan.
+    }
+  }, [data, search])
 
   const { data: selected } = useQuery({
     queryKey: ['selected-product-categories', _val],

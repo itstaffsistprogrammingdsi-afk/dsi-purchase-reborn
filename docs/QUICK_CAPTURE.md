@@ -23,7 +23,7 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 - Dimensi dan metadata ukur disimpan di `measurement`:
   - cm, estimasi akurasi, skala px/mm, jenis referensi, titik garis, sudut referensi.
 - Kode/SKU opsional; jika kosong, finalisasi memakai kode produk otomatis.
-- Pemilihan kategori wajib agar finalisasi purchase tetap konsisten.
+- Kategori **opsional**; finalisasi tetap bisa membuat produk tanpa kategori.
 
 ## Batasan tahap ini
 
@@ -31,10 +31,20 @@ Tujuan: foto → ukur referensi → cek/simpan → produk berikutnya.
 - Foto tambahan belum bisa diukur ulang; hanya foto pertama (measure) yang dipakai untuk pengukuran.
 - Urutan foto mengikuti urutan tambah; tombol geser urutan belum ada.
 - Belum ada master pembanding CRUD; masih preset di `measure-core/reference.ts`.
-- Belum ada antrean offline untuk item quick; penyimpanan masih langsung server.
+- Produk quick yang disimpan saat offline masuk antrean IndexedDB `quickItems`.
+- Sinkronisasi memakai `clientId` UUID sehingga retry tidak membuat duplikat.
+- Master pembanding di-cache di `localStorage` agar pilihan tetap ada saat offline.
 - Belum ada export Excel survey.
 - Diameter, MOQ, dan catatan per produk belum masuk form.
 - Tombol AI lama masih ada dan tidak dihapus; alur AI tetap tersedia untuk pembanding.
+
+## Offline
+
+1. Simpan produk saat sinyal putus.
+2. Produk muncul dengan badge **Lokal** dan banner antrean.
+3. Saat online, antrean dikirim otomatis atau lewat tombol **Sinkronkan**.
+4. Server memakai `clientId` yang sama; request ulang tidak membuat produk kedua.
+5. Setelah sinkron, produk server muncul dan salinan lokal dihapus.
 
 ## Test manual
 

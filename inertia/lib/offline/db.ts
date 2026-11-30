@@ -45,9 +45,10 @@ export type LocalSession = {
 }
 
 const DB_NAME = 'dsi-purchase-offline'
-const DB_VERSION = 2
+const DB_VERSION = 3
 const STORE = 'outbox'
 const LOCAL_STORE = 'localSessions'
+const QUICK_STORE = 'quickItems'
 let dbPromise: Promise<IDBDatabase> | null = null
 
 function openDb() {
@@ -67,6 +68,10 @@ function openDb() {
       }
       if (!db.objectStoreNames.contains(LOCAL_STORE)) {
         db.createObjectStore(LOCAL_STORE, { keyPath: 'id' })
+      }
+      if (!db.objectStoreNames.contains(QUICK_STORE)) {
+        const store = db.createObjectStore(QUICK_STORE, { keyPath: 'id' })
+        store.createIndex('purchaseId', 'purchaseId')
       }
     }
     request.onsuccess = () => resolve(request.result)
@@ -181,4 +186,44 @@ export async function saveLocalSession(session: LocalSession) {
 
 export async function deleteLocalSession(id: string) {
   await withNamedStore('localSessions', 'readwrite', (store) => store.delete(id))
+}
+
+export type QuickOutboxPhoto = {
+  blob: Blob
+  fileName: string
+  type: string
+}
+
+export type QuickOutboxItem = {
+  id: string
+  purchaseId: string
+  fields: Record<string, string>
+  photos: QuickOutboxPhoto[]
+  createdAt: number
+  attempts: number
+  lastError?: string
+}
+
+export async function listQuickItems(purchaseId?: string) {
+  const items = await withNamedStore<QuickOutboxItem[]>('quickItems', 'readonly', (store) =>
+    store.getAll()
+  )
+  return items
+    .filter((item) => !purchaseId || item.purchaseId === purchaseId)
+    .sort((a, b) => a.createdAt - b.createdAt)
+}
+
+export async function saveQuickItem(item: QuickOutboxItem) {
+  await withNamedStore('quickItems', 'readwrite', (store) => store.put(item))
+  notifyQueueChanged()
+}
+
+export async function deleteQuickItem(id: string) {
+  await withNamedStore('quickItems', 'readwrite', (store) => store.delete(id))
+  notifyQueueChanged()
+}
+
+export async function countQuickItems(purchaseId?: string) {
+  const items = await listQuickItems(purchaseId)
+  return items.length
 }

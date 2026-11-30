@@ -2,6 +2,9 @@ import axiosIns from '~/helpers/axios'
 import {
   countOutbox,
   deleteLocalSession,
+  deleteQuickItem,
+  listQuickItems,
+  saveQuickItem,
   isNetworkError,
   listOutbox,
   removeOutbox,
@@ -152,4 +155,44 @@ export async function syncLocalSession(local: LocalSession) {
 
   await deleteLocalSession(local.id)
   return { serverId, photos: local.photos.length }
+}
+
+export async function syncQuickItems() {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    const queued = await listQuickItems()
+    return { synced: 0, pending: queued.length, errors: [] as string[] }
+  }
+  const items = await listQuickItems()
+  let synced = 0
+  const errors: string[] = []
+  for (const item of items) {
+    try {
+      const form = new FormData()
+      form.append('clientId', item.id)
+      for (const [key, value] of Object.entries(item.fields)) form.append(key, value)
+      item.photos.forEach((photo) => form.append('photos', photo.blob, photo.fileName))
+      await axiosIns.post(`/api/purchase-ai/${item.purchaseId}/items/quick`, form)
+      await deleteQuickItem(item.id)
+      synced += 1
+    } catch (error) {
+      if (isNetworkError(error)) break
+      const message =
+        (error as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        (error instanceof Error ? error.message : 'Sinkronisasi produk gagal.')
+      errors.push(message)
+      await saveQuickItem({
+        ...item,
+        attempts: item.attempts + 1,
+        lastError: message,
+      })
+    }
+  }
+  const remaining = await listQuickItems()
+  const pending = remaining.length
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('dsi-measure-sync', { detail: { synced, pending, errors } })
+    )
+  }
+  return { synced, pending, errors }
 }
