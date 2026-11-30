@@ -9,6 +9,7 @@ export type AiFieldConfidence = {
 
 export type AiProductPrediction = {
   name: string
+  code?: string | null
   tradeName: string | null
   description: string | null
   lengthCm: number | null

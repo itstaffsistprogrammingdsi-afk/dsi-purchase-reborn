@@ -125,6 +125,7 @@ export type ScannedRoutes = {
     'measure.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.index': { paramsTuple?: []; params?: {} }
     'purchaseAi.list': { paramsTuple?: []; params?: {} }
+    'purchaseAi.quick': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'supplierPayments.index': { paramsTuple?: []; params?: {} }
     'purchaseBatches.index': { paramsTuple?: []; params?: {} }
@@ -177,6 +178,7 @@ export type ScannedRoutes = {
     'api.ai_purchases.update_additional_info': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.store_attachment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.delete_attachment': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'attachmentId': ParamValue} }
+    'api.ai_purchases.quick_store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.update_item': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
     'api.ai_purchases.save_item_measurement': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
@@ -453,6 +455,7 @@ export type ScannedRoutes = {
     'measure.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.index': { paramsTuple?: []; params?: {} }
     'purchaseAi.list': { paramsTuple?: []; params?: {} }
+    'purchaseAi.quick': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'supplierPayments.index': { paramsTuple?: []; params?: {} }
     'purchaseBatches.index': { paramsTuple?: []; params?: {} }
@@ -639,6 +642,7 @@ export type ScannedRoutes = {
     'measure.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.index': { paramsTuple?: []; params?: {} }
     'purchaseAi.list': { paramsTuple?: []; params?: {} }
+    'purchaseAi.quick': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'purchaseAi.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'supplierPayments.index': { paramsTuple?: []; params?: {} }
     'purchaseBatches.index': { paramsTuple?: []; params?: {} }
@@ -784,6 +788,7 @@ export type ScannedRoutes = {
     'api.measurements.reopen': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.create': { paramsTuple?: []; params?: {} }
     'api.ai_purchases.store_attachment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.ai_purchases.quick_store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.store_item': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.ai_purchases.retry_item': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'itemId': ParamValue} }
     'api.ai_purchases.add_payment': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

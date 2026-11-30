@@ -1,0 +1,316 @@
+import type { AiPurchaseItem, SupplierPurchase } from '#types/model.type'
+import { router } from '@inertiajs/react'
+import { Alert, Button, Form, Input, InputNumber, Modal, Space, Tag, Typography } from 'antd'
+import { ArrowLeft, Camera, CheckCircle2, Plus, Ruler } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ProductCategorySelect } from '~/components/selects/product-category-select'
+import { CameraCaptureModal, type CaptureResult } from '~/components/measure/camera_capture_modal'
+import {
+  MeasureWorkspaceModal,
+  type MeasureSavePayload,
+} from '~/components/measure/measure_workspace_modal'
+import { useMessage } from '~/context/message_provider'
+import axiosIns from '~/helpers/axios'
+import { formatMm } from '~/lib/measure-core'
+import { getApiError } from './purchase-ai-utils'
+
+type Props = {
+  purchase: SupplierPurchase
+}
+
+type Pending = {
+  capture: CaptureResult
+  measure: MeasureSavePayload
+}
+
+type CheckValues = {
+  name: string
+  code?: string
+  categoryId: string
+  qty: number
+  pricePerUnit: number
+  lengthCm: number
+  widthCm: number
+  heightCm: number
+}
+
+export function QuickCapturePage({ purchase }: Props) {
+  const { message } = useMessage()
+  const [items, setItems] = useState<AiPurchaseItem[]>(purchase.aiItems ?? [])
+  const [captureOpen, setCaptureOpen] = useState(false)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [checkOpen, setCheckOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [form] = Form.useForm<CheckValues>()
+
+  useEffect(() => {
+    setItems(purchase.aiItems ?? [])
+  }, [purchase.aiItems])
+
+  const totalPhotos = useMemo(
+    () => items.reduce((total, item) => total + (item.frontImage ? 1 : 0), 0),
+    [items]
+  )
+
+  const onCaptured = (capture: CaptureResult) => {
+    setCaptureOpen(false)
+    const previewUrl = URL.createObjectURL(capture.file)
+    setPending({
+      capture: { ...capture, previewUrl },
+      measure: null as unknown as MeasureSavePayload,
+    })
+  }
+
+  const openCheck = (measure: MeasureSavePayload) => {
+    const lengthCm = measure.values.length ? Number((measure.values.length / 10).toFixed(2)) : 0
+    const widthCm = measure.values.width ? Number((measure.values.width / 10).toFixed(2)) : 0
+    const heightCm = measure.values.height ? Number((measure.values.height / 10).toFixed(2)) : 0
+    setPending((current) => (current ? { ...current, measure } : current))
+    form.setFieldsValue({
+      name: '',
+      code: '',
+      categoryId: '',
+      qty: 1,
+      pricePerUnit: 0,
+      lengthCm,
+      widthCm,
+      heightCm,
+    })
+    setCheckOpen(true)
+  }
+
+  const save = async (next: boolean) => {
+    if (!pending) return
+    let values: CheckValues
+    try {
+      values = await form.validateFields()
+    } catch {
+      return
+    }
+    setSaving(true)
+    try {
+      const formData = new FormData()
+      formData.append('photo', pending.capture.file)
+      formData.append('name', values.name.trim())
+      if (values.code?.trim()) formData.append('code', values.code.trim())
+      formData.append('categoryId', values.categoryId)
+      formData.append('qty', String(values.qty))
+      formData.append('pricePerUnit', String(values.pricePerUnit))
+      formData.append('lengthCm', String(values.lengthCm || 0))
+      formData.append('widthCm', String(values.widthCm || 0))
+      formData.append('heightCm', String(values.heightCm || 0))
+      formData.append(
+        'measurement',
+        JSON.stringify({
+          lengthCm: values.lengthCm || undefined,
+          widthCm: values.widthCm || undefined,
+          heightCm: values.heightCm || undefined,
+          accuracyCm: pending.measure.accuracyPct
+            ? Number(
+                (
+                  (Math.max(values.lengthCm, values.widthCm, values.heightCm, 1) *
+                    pending.measure.accuracyPct) /
+                  100
+                ).toFixed(2)
+              )
+            : undefined,
+          accuracyPct: pending.measure.accuracyPct,
+          method: 'manual_photo',
+          scalePxPerMm: pending.measure.scalePxPerMm,
+          referenceType: pending.measure.referenceType,
+          referenceWidthMm: pending.measure.referenceWidthMm,
+          referenceHeightMm: pending.measure.referenceHeightMm,
+          reference: pending.measure.points,
+          measuredAt: new Date().toISOString(),
+        })
+      )
+
+      const { data } = await axiosIns.post<AiPurchaseItem>(
+        `/api/purchase-ai/${purchase.id}/items/quick`,
+        formData
+      )
+      setItems((current) => [...current, data])
+      message.success('Produk tersimpan')
+      setCheckOpen(false)
+      if (pending.capture.previewUrl) URL.revokeObjectURL(pending.capture.previewUrl)
+      setPending(null)
+      if (next) {
+        setCaptureOpen(true)
+      } else {
+        router.visit(`/purchase-ai/${purchase.id}`)
+      }
+    } catch (error) {
+      message.error(getApiError(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const cancelPending = () => {
+    if (pending?.capture.previewUrl) URL.revokeObjectURL(pending.capture.previewUrl)
+    setPending(null)
+    setCheckOpen(false)
+  }
+
+  return (
+    <div className="quick-capture-page">
+      <div className="quick-capture-head">
+        <Button
+          type="text"
+          icon={<ArrowLeft size={18} />}
+          onClick={() => router.visit(`/purchase-ai/${purchase.id}`)}
+        >
+          Kembali
+        </Button>
+        <div>
+          <Typography.Title level={4} style={{ margin: 0 }}>
+            Catat Produk Cepat
+          </Typography.Title>
+          <Typography.Text type="secondary">
+            {purchase.supplier?.name ?? 'Pembelian'} · {items.length} produk · {totalPhotos} foto
+          </Typography.Text>
+        </div>
+        <Tag color="green">Tanpa AI</Tag>
+      </div>
+
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 12 }}
+        title="Foto → ukur referensi → simpan → produk berikutnya"
+        description="Tidak menunggu AI. Foto dan dimensi bisa langsung dipakai untuk finalisasi pembelian."
+      />
+
+      <div className="quick-capture-list">
+        {items.length === 0 ? (
+          <div className="quick-capture-empty">
+            <Ruler size={40} />
+            <Typography.Text strong>Belum ada produk</Typography.Text>
+            <Typography.Text type="secondary">Tekan tombol di bawah untuk mulai.</Typography.Text>
+          </div>
+        ) : (
+          items.map((item, index) => {
+            const prediction = item.editedResult ?? item.aiResult
+            return (
+              <div key={item.id} className="quick-capture-item">
+                <div className="quick-capture-thumb">
+                  {item.frontImage ? (
+                    <img src={`/${item.frontImage.path}`} alt={prediction?.name ?? 'Produk'} />
+                  ) : (
+                    <span>{index + 1}</span>
+                  )}
+                </div>
+                <div className="quick-capture-name">
+                  <strong>{prediction?.name ?? `Produk ${index + 1}`}</strong>
+                  <span>
+                    {formatMm((prediction?.lengthCm ?? 0) * 10, 'cm')} ×{' '}
+                    {formatMm((prediction?.widthCm ?? 0) * 10, 'cm')} ×{' '}
+                    {formatMm((prediction?.heightCm ?? 0) * 10, 'cm')}
+                  </span>
+                </div>
+                <CheckCircle2 size={18} />
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      <div className="quick-capture-action">
+        <Button
+          type="primary"
+          size="large"
+          block
+          icon={<Camera size={20} />}
+          onClick={() => setCaptureOpen(true)}
+        >
+          Produk Baru
+        </Button>
+        <Typography.Text type="secondary">
+          {items.length ? 'Lanjut produk berikutnya tanpa menunggu AI.' : 'Mulai dari foto produk.'}
+        </Typography.Text>
+      </div>
+
+      <CameraCaptureModal
+        open={captureOpen}
+        side="front"
+        onCancel={() => setCaptureOpen(false)}
+        onCaptured={onCaptured}
+      />
+
+      <MeasureWorkspaceModal
+        open={Boolean(pending && !checkOpen)}
+        imageUrl={pending?.capture.previewUrl ?? null}
+        side="front"
+        unit="cm"
+        onCancel={() => {
+          if (pending?.capture.previewUrl) URL.revokeObjectURL(pending.capture.previewUrl)
+          setPending(null)
+        }}
+        onSave={async (measure) => openCheck(measure)}
+      />
+
+      <Modal
+        open={checkOpen}
+        title="Cek & simpan produk"
+        onCancel={cancelPending}
+        footer={null}
+        width={560}
+        destroyOnHidden
+        className="quick-check-modal"
+      >
+        <Form form={form} layout="vertical" requiredMark={false}>
+          {pending?.capture.previewUrl && (
+            <img src={pending.capture.previewUrl} alt="Foto produk" className="quick-check-photo" />
+          )}
+          <Form.Item
+            label="Nama produk"
+            name="name"
+            rules={[{ required: true, message: 'Isi nama produk.' }]}
+          >
+            <Input size="large" placeholder="Contoh: Kabel USB-C 1m" />
+          </Form.Item>
+          <Form.Item label="Kode / SKU (opsional)" name="code">
+            <Input size="large" placeholder="Contoh: KBL-001" />
+          </Form.Item>
+          <Form.Item
+            label="Kategori"
+            name="categoryId"
+            rules={[{ required: true, message: 'Pilih kategori.' }]}
+          >
+            <ProductCategorySelect />
+          </Form.Item>
+          <div className="quick-check-dims">
+            {(['lengthCm', 'widthCm', 'heightCm'] as const).map((name, index) => (
+              <Form.Item key={name} label={['Panjang', 'Lebar', 'Tinggi'][index]} name={name}>
+                <InputNumber min={0} step={0.1} addonAfter="cm" style={{ width: '100%' }} />
+              </Form.Item>
+            ))}
+          </div>
+          <div className="quick-check-dims">
+            <Form.Item label="Qty" name="qty" rules={[{ required: true }]}>
+              <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item label="Harga RMB" name="pricePerUnit">
+              <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+            </Form.Item>
+          </div>
+          <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+            <Button
+              type="primary"
+              size="large"
+              block
+              loading={saving}
+              icon={<Plus size={18} />}
+              onClick={() => save(true)}
+            >
+              Simpan & Produk Berikutnya
+            </Button>
+            <Button size="large" block loading={saving} onClick={() => save(false)}>
+              Simpan & Selesai
+            </Button>
+          </Space>
+        </Form>
+      </Modal>
+    </div>
+  )
+}

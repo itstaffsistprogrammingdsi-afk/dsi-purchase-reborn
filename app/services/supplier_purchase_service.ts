@@ -240,15 +240,24 @@ export class SupplierPurchaseService {
       let totalAmount = 0
       let detailNumber = 1
       for (const item of items) {
-        if (!item.frontImage || !item.sideImage)
+        const quickEntry = Boolean(
+          (item.editedResult as (AiProductPrediction & { entryMode?: string }) | null)
+            ?.entryMode === 'quick'
+        )
+        if (quickEntry && !item.frontImage) {
+          throw new Error('Foto produk wajib lengkap')
+        }
+        if (!quickEntry && (!item.frontImage || !item.sideImage)) {
           throw new Error('Foto depan dan kanan wajib lengkap')
+        }
 
         let productId = item.selectedProductId
         if (!productId) {
           const prediction = (item.editedResult ?? item.aiResult) as AiProductPrediction & {
             unitId?: string | null
+            entryMode?: string
           }
-          if (!prediction?.name || !prediction.categoryId) {
+          if (!prediction?.name || (!quickEntry && !prediction.categoryId)) {
             throw new Error('Nama dan kategori produk wajib dikonfirmasi')
           }
           const measured = (item.measurement ?? {}) as {
@@ -271,7 +280,7 @@ export class SupplierPurchaseService {
           const product = await Product.create(
             {
               name: prediction.name,
-              code: this.generateAiProductCode(),
+              code: prediction.code?.trim() || this.generateAiProductCode(),
               tradeName: prediction.tradeName ?? undefined,
               description: prediction.description ?? undefined,
               lengthCm,
@@ -280,7 +289,7 @@ export class SupplierPurchaseService {
               cbmPerUnit: CbmService.calculatePerUnit(lengthCm, widthCm, heightCm),
               color: prediction.color,
               shape: prediction.shape,
-              categoryId: prediction.categoryId,
+              categoryId: prediction.categoryId ?? undefined,
               typeId: prediction.typeId ?? undefined,
               unitId: prediction.unitId ?? undefined,
             },

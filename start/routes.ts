@@ -158,6 +158,9 @@ router
     router.get('/measure/:id', [MeasurementsController, 'show']).as('measure.show')
     router.get('/purchase-ai', [AiPurchasesController, 'index']).as('purchaseAi.index')
     router.get('/purchase-ai/list', [AiPurchasesController, 'purchasesIndex']).as('purchaseAi.list')
+    router
+      .get('/purchase-ai/:id/quick', [AiPurchasesController, 'quickPage'])
+      .as('purchaseAi.quick')
     router.get('/purchase-ai/:id', [AiPurchasesController, 'index']).as('purchaseAi.show')
     router.get('/payments', [SupplierPaymentsController, 'index']).as('supplierPayments.index')
     router
@@ -264,6 +267,7 @@ router
           AiPurchasesController,
           'deleteAttachment',
         ])
+        router.post('/purchase-ai/:id/items/quick', [AiPurchasesController, 'quickStoreItem'])
         router.post('/purchase-ai/:id/items', [AiPurchasesController, 'storeItem'])
         router.put('/purchase-ai/:id/items/:itemId', [AiPurchasesController, 'updateItem'])
         router.put('/purchase-ai/:id/items/:itemId/measurement', [

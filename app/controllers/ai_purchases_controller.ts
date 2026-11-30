@@ -343,6 +343,106 @@ export default class AiPurchasesController {
     return this.getItem(item.id)
   }
 
+  async quickPage({ inertia, params, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    const purchase = await this.getPurchase(params.id)
+    return inertia.render('purchase-ai/quick', { purchase: purchase.serialize() })
+  }
+
+  async quickStoreItem({ params, request, response, bouncer, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('create')
+    const purchase = await SupplierPurchase.findOrFail(params.id)
+    if (purchase.status !== 'draft') return response.conflict({ message: 'Pembelian sudah final.' })
+
+    const name = String(request.input('name', '') ?? '').trim()
+    const code = String(request.input('code', '') ?? '').trim()
+    const categoryId = String(request.input('categoryId', '') ?? '').trim()
+    const lengthCm = Number(request.input('lengthCm', 0))
+    const widthCm = Number(request.input('widthCm', 0))
+    const heightCm = Number(request.input('heightCm', 0))
+    if (!name) return response.badRequest({ message: 'Nama produk wajib diisi.' })
+    if (!categoryId) return response.badRequest({ message: 'Kategori produk wajib dipilih.' })
+    if (![lengthCm, widthCm, heightCm].some((value) => Number.isFinite(value) && value > 0)) {
+      return response.badRequest({ message: 'Isi minimal satu dimensi produk.' })
+    }
+
+    const photo = request.file('photo', {
+      size: '15mb',
+      extnames: ['jpg', 'jpeg', 'png', 'webp'],
+    })
+    if (!photo?.isValid) {
+      return response.badRequest({
+        message: 'Foto produk wajib berupa JPG, PNG, atau WebP maksimal 15 MB.',
+      })
+    }
+
+    const measurement = JSON.parse(String(request.input('measurement', '{}'))) as Record<
+      string,
+      unknown
+    >
+    const prediction = {
+      name,
+      code: code || null,
+      tradeName: null,
+      description: null,
+      lengthCm: Number.isFinite(lengthCm) && lengthCm > 0 ? lengthCm : null,
+      widthCm: Number.isFinite(widthCm) && widthCm > 0 ? widthCm : null,
+      heightCm: Number.isFinite(heightCm) && heightCm > 0 ? heightCm : null,
+      color: null,
+      shape: null,
+      categoryId,
+      typeId: null,
+      unitId: null,
+      confidence: {
+        name: 1,
+        dimensions: 0.7,
+        color: 0,
+        shape: 0,
+        category: 1,
+        type: 0,
+      },
+      uncertaintyNotes: ['Diinput cepat tanpa menunggu AI.'],
+      entryMode: 'quick' as const,
+    }
+
+    const item = await AiPurchaseItem.create({
+      supplierPurchaseId: purchase.id,
+      qty: Math.max(1, Number(request.input('qty', 1)) || 1),
+      pricePerUnit: Math.max(0, Number(request.input('pricePerUnit', 0)) || 0),
+      status: 'succeeded',
+      attemptCount: 1,
+      aiResult: prediction,
+      editedResult: prediction,
+      measurement: {
+        ...measurement,
+        lengthCm: prediction.lengthCm,
+        widthCm: prediction.widthCm,
+        heightCm: prediction.heightCm,
+        method: 'manual_photo',
+        measuredAt: String(measurement.measuredAt ?? new Date().toISOString()),
+        measuredBy: auth.user?.fullName ?? auth.user?.username,
+      },
+    })
+
+    let image: Image | null = null
+    try {
+      image = await ImageService.saveOwnedImage(
+        photo,
+        ImageOwnerType.ai_purchase_item,
+        item.id,
+        'front'
+      )
+      item.frontImageId = image.id
+      await item.save()
+      await SupplierPurchaseService.refreshDraftTotal(purchase.id)
+      return response.created(await this.getItem(item.id))
+    } catch (error) {
+      if (image) await ImageService.delete(image)
+      await item.delete()
+      throw error
+    }
+  }
+
   async retryItem({ params, bouncer }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('create')
     const item = await AiPurchaseItem.findOrFail(params.itemId)
