@@ -14,6 +14,10 @@ type Props = {
   details: PurchaseDetail[]
   loading: boolean
   onSaved: PurchaseMutationCallback
+  totalCount: number
+  hasMore: boolean
+  loadingMore: boolean
+  onLoadMore: () => void
 }
 
 export function PurchaseItemsSection(props: Props) {
@@ -22,7 +26,7 @@ export function PurchaseItemsSection(props: Props) {
 
   return (
     <Card
-      title="Produk yang dibeli"
+      title={`Produk yang dibeli (${props.totalCount})`}
       extra={
         <Space wrap>
           {!readonly && (
@@ -53,12 +57,15 @@ export function PurchaseItemsSection(props: Props) {
         loading={loading}
         readonly={readonly}
         onSaved={onSaved}
+        hasMore={props.hasMore}
+        loadingMore={props.loadingMore}
+        onLoadMore={props.onLoadMore}
       />
     </Card>
   )
 }
 
-function PurchaseItemsContent(props: Omit<Props, 'status'> & { readonly: boolean }) {
+function PurchaseItemsContent(props: Omit<Props, 'status' | 'totalCount'> & { readonly: boolean }) {
   const { purchaseId, currency, items, details, loading, readonly, onSaved } = props
   if (!items.length && details.length)
     return <LegacyPurchaseItems details={details} currency={currency} />
@@ -89,6 +96,13 @@ function PurchaseItemsContent(props: Omit<Props, 'status'> & { readonly: boolean
           onSaved={onSaved}
         />
       )}
+      footer={
+        props.hasMore ? (
+          <Button block loading={props.loadingMore} onClick={props.onLoadMore}>
+            Muat produk berikutnya
+          </Button>
+        ) : undefined
+      }
     />
   )
 }

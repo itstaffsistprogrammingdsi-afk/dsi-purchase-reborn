@@ -1,25 +1,24 @@
-import type { AiPurchaseItem } from '#types/model.type'
 import { Card, Col, Row, Statistic } from 'antd'
 
 type Props = {
   items: AiPurchaseItem[]
   currency: string
   total: number
+  totalCount: number
+  completedCount: number
 }
 
-export function PurchaseSummary({ items, currency, total }: Props) {
-  const completed = items.filter((item) => item.status === 'succeeded').length
-
+export function PurchaseSummary({ currency, total, totalCount, completedCount }: Props) {
   return (
     <Row gutter={[16, 16]}>
       <Col xs={24} md={8}>
         <Card>
-          <Statistic title="Jumlah produk" value={items.length} />
+          <Statistic title="Jumlah produk" value={totalCount} />
         </Card>
       </Col>
       <Col xs={24} md={8}>
         <Card>
-          <Statistic title="Selesai dianalisis" value={completed} suffix={`/ ${items.length}`} />
+          <Statistic title="Selesai dianalisis" value={completedCount} suffix={`/ ${totalCount}`} />
         </Card>
       </Col>
       <Col xs={24} md={8}>

@@ -522,6 +522,9 @@ export type SupplierPurchase = {
   batch?: PurchaseBatch
   payments?: PurchasePayment[]
   aiItems?: AiPurchaseItem[]
+  aiItemCount?: number
+  aiItemsSucceeded?: number
+  aiItemsReady?: boolean
   details?: PurchaseDetail[]
   attachments?: SupplierPurchaseAttachment[]
 }

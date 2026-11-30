@@ -71,7 +71,7 @@ Finalisasi purchase sudah diuji end-to-end dengan produk quick:
 - Halaman quick memuat **30 produk pertama**, lalu tombol **Muat produk berikutnya**.
 - Endpoint: `GET /api/purchase-ai/:id/items?page=1&limit=30`.
 - Tujuan: sesi 1000 SKU tidak merender seluruh kartu sekaligus.
-- Halaman purchase utama masih memakai daftar penuh; optimasi lanjutan diperlukan.
+- Halaman purchase utama juga memakai pagination yang sama (30 item + Muat berikutnya); header purchase dan statistik dimuat terpisah dari daftar item.
 
 ## Offline
 

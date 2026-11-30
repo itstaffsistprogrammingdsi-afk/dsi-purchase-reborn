@@ -11,9 +11,11 @@ type Props = {
   purchase: SupplierPurchase
   total: number
   onSaved: PurchaseMutationCallback
+  itemCount: number
+  allReady: boolean
 }
 
-export function FinalizePurchase({ purchase, total, onSaved }: Props) {
+export function FinalizePurchase({ purchase, total, onSaved, itemCount, allReady }: Props) {
   const { message } = useMessage()
   const finalize = useMutation({
     mutationFn: () => axiosIns.post(`/api/purchase-ai/${purchase.id}/finalize`),
@@ -23,7 +25,7 @@ export function FinalizePurchase({ purchase, total, onSaved }: Props) {
     },
     onError: (error) => message.error(getApiError(error)),
   })
-  const ready = isPurchaseReady(purchase)
+  const ready = isPurchaseReady(purchase, itemCount, allReady)
 
   return (
     <Card>
@@ -54,19 +56,11 @@ export function FinalizePurchase({ purchase, total, onSaved }: Props) {
   )
 }
 
-function isPurchaseReady(purchase: SupplierPurchase) {
-  const itemsReady = purchase.aiItems?.every((item) => {
-    const prediction = item.editedResult ?? item.aiResult
-    return (
-      item.status === 'succeeded' &&
-      (Boolean(item.selectedProductId) || Boolean(prediction?.name && prediction?.categoryId))
-    )
-  })
-
+function isPurchaseReady(purchase: SupplierPurchase, itemCount: number, allReady: boolean) {
   return (
     Boolean(purchase.supplierInvoiceNumber) &&
-    Boolean(purchase.aiItems?.length) &&
-    itemsReady &&
+    itemCount > 0 &&
+    allReady &&
     (purchase.purchaseType !== 'import' || Boolean(purchase.purchaseBatchId))
   )
 }

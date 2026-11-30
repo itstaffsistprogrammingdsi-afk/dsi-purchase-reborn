@@ -47,11 +47,18 @@ export default class AiPurchasesController {
 
   async index({ inertia, params, bouncer }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('view')
-    const purchaseModel = params.id ? await this.getPurchase(params.id) : null
+    const purchaseModel = params.id ? await this.getPurchaseHeader(params.id) : null
     const batchModels = await PurchaseBatch.query().orderBy('createdAt', 'desc').limit(50)
-    const purchase = purchaseModel?.serialize() ?? null
+    const purchase = purchaseModel
+      ? { ...purchaseModel.serialize(), ...(await this.itemStats(purchaseModel.id)) }
+      : null
+    let itemsPage = null
+    if (params.id) {
+      const page = await this.itemQuery(params.id).paginate(1, 30)
+      itemsPage = page.serialize()
+    }
     const batches = batchModels.map((batch) => batch.serialize())
-    return inertia.render('purchase-ai/index', { purchase, batches })
+    return inertia.render('purchase-ai/index', { purchase, batches, itemsPage })
   }
 
   async list({ request, bouncer }: HttpContext) {
@@ -152,7 +159,8 @@ export default class AiPurchasesController {
 
   async show({ params, bouncer }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('view')
-    return this.getPurchase(params.id)
+    const purchase = await this.getPurchaseHeader(params.id)
+    return { ...purchase.serialize(), ...(await this.itemStats(purchase.id)) }
   }
 
   async updateAdditionalInfo({ params, request, bouncer }: HttpContext) {
@@ -864,6 +872,43 @@ export default class AiPurchasesController {
       return response.badRequest({
         message: error instanceof Error ? error.message : 'Gagal membuat kode barang',
       })
+    }
+  }
+
+  private getPurchaseHeader(id: string) {
+    return SupplierPurchase.query()
+      .where('id', id)
+      .preload('supplier')
+      .preload('batch')
+      .preload('payments', (payments) => payments.orderBy('paymentDate', 'asc'))
+      .preload('attachments', (attachments) => attachments.orderBy('createdAt', 'asc'))
+      .preload('details', (details) => {
+        details
+          .preload('product', (product) => product.preload('frontImage').preload('sideImage'))
+          .preload('warehouse')
+          .preload('division')
+          .preload('purchaseRequestItem', (item) => {
+            item.preload('purchaseRequest', (purchaseRequest) => {
+              purchaseRequest.preload('requesterWarehouse').preload('requesterDivision')
+            })
+          })
+      })
+      .firstOrFail()
+  }
+
+  private async itemStats(purchaseId: string) {
+    const [total] = await AiPurchaseItem.query()
+      .where('supplierPurchaseId', purchaseId)
+      .count('* as total')
+    const [succeeded] = await AiPurchaseItem.query()
+      .where('supplierPurchaseId', purchaseId)
+      .where('status', 'succeeded')
+      .count('* as total')
+    const itemCount = Number(total.$extras.total)
+    return {
+      aiItemCount: itemCount,
+      aiItemsSucceeded: Number(succeeded.$extras.total),
+      aiItemsReady: itemCount > 0 && Number(succeeded.$extras.total) === itemCount,
     }
   }
 
