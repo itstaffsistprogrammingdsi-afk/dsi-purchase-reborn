@@ -8,11 +8,13 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Select,
   Space,
   Tag,
   Typography,
 } from 'antd'
+import imageCompression from 'browser-image-compression'
 import { ArrowLeft, Camera, CheckCircle2, Plus, Ruler, ScanText, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ProductCategorySelect } from '~/components/selects/product-category-select'
@@ -24,7 +26,12 @@ import {
 import { useMessage } from '~/context/message_provider'
 import axiosIns from '~/helpers/axios'
 import { formatMm } from '~/lib/measure-core'
-import { listQuickItems, saveQuickItem, type QuickOutboxItem } from '~/lib/offline/db'
+import {
+  deleteQuickItem,
+  listQuickItems,
+  saveQuickItem,
+  type QuickOutboxItem,
+} from '~/lib/offline/db'
 import { syncQuickItems } from '~/lib/offline/sync'
 import { getApiError } from './purchase-ai-utils'
 
@@ -77,6 +84,7 @@ export function QuickCapturePage({ purchase, items: initialItems }: Props) {
     typeof navigator === 'undefined' ? true : navigator.onLine
   )
   const [syncing, setSyncing] = useState(false)
+  const [authRequired, setAuthRequired] = useState(false)
   const [labelOpen, setLabelOpen] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [scanError, setScanError] = useState<string | null>(null)
@@ -86,22 +94,34 @@ export function QuickCapturePage({ purchase, items: initialItems }: Props) {
     setLocalItems(await listQuickItems(purchase.id))
   }
 
+  const discardQuick = async (item: QuickOutboxItem) => {
+    await deleteQuickItem(item.id)
+    await refreshLocal()
+    message.warning('Produk lokal dibuang.')
+  }
+
   const syncNow = async () => {
     if (!navigator.onLine) return
     setSyncing(true)
     try {
       const result = await syncQuickItems()
       await refreshLocal()
+      setAuthRequired(result.authRequired)
       if (result.synced > 0) {
         message.success(`${result.synced} produk offline tersinkron`)
         router.reload({ only: ['purchase'] })
       }
-      if (result.errors.length) message.error(result.errors[0])
+      if (!result.authRequired && result.errors.length) message.error(result.errors[0])
     } catch (error) {
       message.error(getApiError(error))
     } finally {
       setSyncing(false)
     }
+  }
+
+  const retryQuick = async (item: QuickOutboxItem) => {
+    await saveQuickItem({ ...item, status: 'pending', nextAttemptAt: undefined })
+    await syncNow()
   }
 
   useEffect(() => {
@@ -281,6 +301,21 @@ export function QuickCapturePage({ purchase, items: initialItems }: Props) {
     }
     setSaving(true)
 
+    let photosToSave = photos
+    try {
+      photosToSave = await Promise.all(
+        photos.map(async (photo) => {
+          const file = await imageCompression(photo.file, {
+            maxSizeMB: 1.5,
+            maxWidthOrHeight: 2200,
+          })
+          return file === photo.file ? photo : { ...photo, file }
+        })
+      )
+    } catch {
+      photosToSave = photos
+    }
+
     const finish = () => {
       setCheckOpen(false)
       revokePhotos(photos)
@@ -301,11 +336,11 @@ export function QuickCapturePage({ purchase, items: initialItems }: Props) {
       diameterCm: String(values.diameterCm || 0),
       moq: String(values.moq || 0),
       notes: values.notes?.trim() ?? '',
-      photoTypes: JSON.stringify(photos.map((photo) => photo.type)),
+      photoTypes: JSON.stringify(photosToSave.map((photo) => photo.type)),
       primaryIndex: String(
         Math.max(
           0,
-          photos.findIndex((photo) => photo.primary)
+          photosToSave.findIndex((photo) => photo.primary)
         )
       ),
       measurement: JSON.stringify({
@@ -339,7 +374,7 @@ export function QuickCapturePage({ purchase, items: initialItems }: Props) {
         id: pending.clientId,
         purchaseId: purchase.id,
         fields,
-        photos: photos.map((photo) => ({
+        photos: photosToSave.map((photo) => ({
           blob: photo.file,
           fileName: `ukur-${photo.type}-${photo.id}.jpg`,
           type: photo.type,
@@ -362,7 +397,7 @@ export function QuickCapturePage({ purchase, items: initialItems }: Props) {
       const formData = new FormData()
       formData.append('clientId', pending.clientId)
       for (const [key, value] of Object.entries(fields)) formData.append(key, value)
-      for (const photo of photos) formData.append('photos', photo.file)
+      for (const photo of photosToSave) formData.append('photos', photo.file)
 
       try {
         const { data } = await axiosIns.post<AiPurchaseItem>(
@@ -424,6 +459,21 @@ export function QuickCapturePage({ purchase, items: initialItems }: Props) {
         description="Tidak menunggu AI. Foto dan dimensi bisa langsung dipakai untuk finalisasi pembelian."
       />
 
+      {authRequired && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="Sesi login berakhir"
+          description="Produk tetap tersimpan di perangkat. Login ulang, lalu sinkronkan lagi."
+          action={
+            <Button size="small" onClick={() => window.location.assign('/login')}>
+              Login
+            </Button>
+          }
+        />
+      )}
+
       {(!online || localItems.length > 0) && (
         <div className="measure-offline-banner" style={{ marginBottom: 12 }}>
           {online ? <ArrowLeft size={16} /> : <Tag color="orange">Offline</Tag>}
@@ -456,23 +506,53 @@ export function QuickCapturePage({ purchase, items: initialItems }: Props) {
           </div>
         ) : (
           <>
-            {localItems.map((item) => (
-              <div key={item.id} className="quick-capture-item is-local">
-                <div className="quick-capture-thumb">
-                  <LocalQuickThumb item={item} />
+            {localItems.map((item) => {
+              const status = item.status ?? 'pending'
+              return (
+                <div key={item.id} className="quick-capture-item is-local">
+                  <div className="quick-capture-thumb">
+                    <LocalQuickThumb item={item} />
+                  </div>
+                  <div className="quick-capture-name">
+                    <strong>{item.fields.name}</strong>
+                    <span>
+                      {formatMm((Number(item.fields.lengthCm) || 0) * 10, 'cm')} ×{' '}
+                      {formatMm((Number(item.fields.widthCm) || 0) * 10, 'cm')} ×{' '}
+                      {formatMm((Number(item.fields.heightCm) || 0) * 10, 'cm')} ·{' '}
+                      {item.photos.length} foto
+                    </span>
+                  </div>
+                  <Space size={4}>
+                    <Tag color={status === 'failed' ? 'red' : 'orange'}>
+                      {status === 'failed'
+                        ? 'Gagal'
+                        : status === 'blocked_auth'
+                          ? 'Perlu login'
+                          : 'Lokal'}
+                    </Tag>
+                    {status === 'failed' && (
+                      <>
+                        <Button size="small" type="text" onClick={() => retryQuick(item)}>
+                          Coba lagi
+                        </Button>
+                        <Popconfirm
+                          title="Buang produk lokal?"
+                          description="Data dan foto yang belum terkirim akan hilang."
+                          okText="Buang"
+                          cancelText="Batal"
+                          okButtonProps={{ danger: true }}
+                          onConfirm={() => discardQuick(item)}
+                        >
+                          <Button size="small" type="text" danger>
+                            Buang
+                          </Button>
+                        </Popconfirm>
+                      </>
+                    )}
+                  </Space>
                 </div>
-                <div className="quick-capture-name">
-                  <strong>{item.fields.name}</strong>
-                  <span>
-                    {formatMm((Number(item.fields.lengthCm) || 0) * 10, 'cm')} ×{' '}
-                    {formatMm((Number(item.fields.widthCm) || 0) * 10, 'cm')} ×{' '}
-                    {formatMm((Number(item.fields.heightCm) || 0) * 10, 'cm')} ·{' '}
-                    {item.photos.length} foto
-                  </span>
-                </div>
-                <Tag color="orange">Lokal</Tag>
-              </div>
-            ))}
+              )
+            })}
             {items.map((item, index) => {
               const prediction = item.editedResult ?? item.aiResult
               return (

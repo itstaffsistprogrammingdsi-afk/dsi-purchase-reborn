@@ -1,6 +1,7 @@
 import type { MeasureSide } from '~/lib/measure-core'
 
 export type OutboxType = 'photo' | 'ar' | 'complete' | 'deletePhoto'
+export type OutboxStatus = 'pending' | 'sending' | 'failed' | 'blocked_auth' | 'blocked_dependency'
 
 export type OutboxItem = {
   id: string
@@ -13,6 +14,8 @@ export type OutboxItem = {
   fileName?: string
   createdAt: number
   attempts: number
+  status?: OutboxStatus
+  nextAttemptAt?: number
   lastError?: string
 }
 
@@ -42,6 +45,7 @@ export type LocalSession = {
   createdAt: string
   updatedAt: string
   serverId?: string
+  uploadedSides?: MeasureSide[]
 }
 
 const DB_NAME = 'dsi-purchase-offline'
@@ -113,6 +117,7 @@ export async function enqueue(
     id: item.id ?? newOutboxId(),
     createdAt: Date.now(),
     attempts: 0,
+    status: 'pending',
   }
   await withStore('readwrite', (store) => store.put(record))
   notifyQueueChanged()
@@ -136,6 +141,10 @@ export async function updateOutbox(id: string, patch: Partial<OutboxItem>) {
   if (!existing) return
   await withStore('readwrite', (store) => store.put({ ...existing, ...patch }))
   notifyQueueChanged()
+}
+
+export async function retryOutboxItem(id: string) {
+  await updateOutbox(id, { status: 'pending', nextAttemptAt: undefined })
 }
 
 export async function clearOutbox(sessionId?: string) {
@@ -201,6 +210,8 @@ export type QuickOutboxItem = {
   photos: QuickOutboxPhoto[]
   createdAt: number
   attempts: number
+  status?: OutboxStatus
+  nextAttemptAt?: number
   lastError?: string
 }
 

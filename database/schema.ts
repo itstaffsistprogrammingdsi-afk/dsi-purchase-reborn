@@ -569,12 +569,14 @@ export class MeasurementReferenceSchema extends BaseModel {
 }
 
 export class MeasurementSessionSchema extends BaseModel {
-  static $columns = ['accuracyPct', 'arMeasurement', 'completedAt', 'createdAt', 'heightCm', 'id', 'lengthCm', 'mode', 'name', 'notes', 'status', 'sufficiency', 'unit', 'updatedAt', 'userId', 'widthCm'] as const
+  static $columns = ['accuracyPct', 'arMeasurement', 'clientId', 'completedAt', 'createdAt', 'heightCm', 'id', 'lengthCm', 'mode', 'name', 'notes', 'status', 'sufficiency', 'unit', 'updatedAt', 'userId', 'widthCm'] as const
   $columns = MeasurementSessionSchema.$columns
   @column()
   declare accuracyPct: string | null
   @column()
   declare arMeasurement: any | null
+  @column()
+  declare clientId: string | null
   @column.dateTime()
   declare completedAt: DateTime | null
   @column.dateTime({ autoCreate: true })

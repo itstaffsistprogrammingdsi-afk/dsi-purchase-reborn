@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react'
 import {
+  Alert,
   Button,
   Empty,
   Form,
@@ -20,9 +21,9 @@ import { computeSufficiency, formatMm, type MeasureUnit } from '~/lib/measure-co
 import { useMessage } from '~/context/message_provider'
 import { getApiError } from '../purchase-ai/purchase-ai-utils'
 import {
-  countOutbox,
   deleteLocalSession,
   listLocalSessions,
+  listOutbox,
   saveLocalSession,
   type LocalSession,
 } from '~/lib/offline/db'
@@ -31,6 +32,7 @@ import { MeasureOnboarding } from './measure_onboarding'
 import { MeasureThemeToggle } from './measure_theme'
 import { DeviceCheckModal } from './device_check_modal'
 import { OfflineSessionWorkspace } from './offline_session_workspace'
+import { OutboxDetails } from './outbox_details'
 import type { MeasurementSessionDto } from './types'
 import { numeric } from './types'
 
@@ -62,7 +64,10 @@ export function MeasureIndexPage({ sessions, filters }: Props) {
     typeof navigator === 'undefined' ? true : navigator.onLine
   )
   const [pending, setPending] = useState(0)
+  const [failed, setFailed] = useState(0)
+  const [queueOpen, setQueueOpen] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [authRequired, setAuthRequired] = useState(false)
   const [localSessions, setLocalSessions] = useState<LocalSession[]>([])
   const [activeLocal, setActiveLocal] = useState<LocalSession | null>(null)
   const [checkOpen, setCheckOpen] = useState(false)
@@ -88,9 +93,15 @@ export function MeasureIndexPage({ sessions, filters }: Props) {
 
   const refreshPending = useCallback(async () => {
     try {
-      setPending(await countOutbox())
+      const items = await listOutbox()
+      setPending(items.length)
+      setFailed(
+        items.filter((item) => item.status === 'failed' || item.status === 'blocked_dependency')
+          .length
+      )
     } catch {
       setPending(0)
+      setFailed(0)
     }
   }, [])
 
@@ -111,8 +122,10 @@ export function MeasureIndexPage({ sessions, filters }: Props) {
     try {
       const result = await syncOutbox()
       setPending(result.pending)
+      setFailed(result.failed)
+      setAuthRequired(result.authRequired)
       if (result.synced > 0) router.reload({ only: ['sessions'] })
-      if (result.errors.length) message.error(result.errors[0])
+      if (!result.authRequired && result.errors.length) message.error(result.errors[0])
     } catch (error) {
       message.error(getApiError(error))
     } finally {
@@ -280,6 +293,21 @@ export function MeasureIndexPage({ sessions, filters }: Props) {
         </div>
       </div>
 
+      {authRequired && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="Sesi login berakhir"
+          description="Antrean tetap tersimpan di perangkat. Login ulang, lalu sinkronkan lagi."
+          action={
+            <Button size="small" onClick={() => window.location.assign('/login')}>
+              Login
+            </Button>
+          }
+        />
+      )}
+
       {(!online || pending > 0) && (
         <div className={`measure-offline-banner${online ? ' is-online' : ''}`}>
           {online ? <CloudUpload size={18} /> : <WifiOff size={18} />}
@@ -298,6 +326,11 @@ export function MeasureIndexPage({ sessions, filters }: Props) {
           {online && pending > 0 && (
             <Button size="small" type="primary" loading={syncing} onClick={syncNow}>
               Sinkronkan
+            </Button>
+          )}
+          {failed > 0 && (
+            <Button size="small" onClick={() => setQueueOpen(true)}>
+              Periksa ({failed})
             </Button>
           )}
         </div>
@@ -589,6 +622,15 @@ export function MeasureIndexPage({ sessions, filters }: Props) {
           setActiveLocal(null)
           void refreshLocal()
           if (navigator.onLine) router.reload({ only: ['sessions'] })
+        }}
+      />
+
+      <OutboxDetails
+        open={queueOpen}
+        onClose={() => setQueueOpen(false)}
+        onChanged={() => {
+          void refreshPending()
+          void syncNow()
         }}
       />
 

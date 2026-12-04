@@ -24,6 +24,7 @@ export default class MeasurementSession extends BaseModel {
 
   @column({ isPrimary: true }) declare id: string
   @column() declare userId: string
+  @column() declare clientId: string | null
   @column() declare name: string
   @column() declare mode: MeasurementMode
   @column() declare status: MeasurementStatus

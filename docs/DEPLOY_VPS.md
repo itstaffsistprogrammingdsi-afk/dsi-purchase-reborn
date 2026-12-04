@@ -147,7 +147,9 @@ sudo cp deploy/logrotate/dsi-purchase /etc/logrotate.d/dsi-purchase
 sudo logrotate -d /etc/logrotate.d/dsi-purchase
 ```
 
-Uji restore backup ke database staging secara berkala. Backup yang tidak pernah direstore belum terbukti.
+Uji restore backup ke database staging secara berkala. Backup yang tidak pernah direstore belum terbukti. Prosedur dan bukti rehearsal terakhir ada di [`phase-0/04-operations.md`](phase-0/04-operations.md).
+
+Backup mencakup database dan upload, tetapi belum otomatis terpasang hanya dengan menyalin script. Pastikan baris cron benar-benar ada dan monitored; tanpa itu, backup tidak berjalan.
 
 ## 10. Versi APK
 
@@ -185,7 +187,10 @@ Letakkan APK di direktori yang dilayani Nginx, misalnya `/var/www/dsi-purchase-d
 
 ## 12. Rollback
 
-- Simpan rilis APK lama dan `versionCode` sebelumnya.
-- Untuk rollback web: checkout commit sebelumnya, `npm ci`, `npm run build`, `npm ci --omit=dev`, restart systemd.
-- Untuk database: restore dump terakhir; koordinasikan dengan perubahan skema.
-- Jangan menghapus keystore signing APK. Tanpa keystore yang sama, update APK tidak bisa dipasang di atas versi lama.
+Salinan aplikasi di server **tidak memiliki metadata Git**. Rollback dilakukan dari arsip rilis, bukan `git checkout` di server. Prosedur lengkap dan bukti boot arsip ada di [`phase-0/04-operations.md`](phase-0/04-operations.md).
+
+- Sebelum deploy, buat arsip `build/`, `package.json`, `package-lock.json`, dump database, dan arsip upload; simpan checksum.
+- Rollback web: hentikan `dsi-purchase-web` dan `dsi-purchase-worker`, pindahkan `build/` aktif, ekstrak arsip rilis, pastikan dependensi cocok, lalu start ulang.
+- Rollback database: backup kondisi saat ini, restore dump dari stamp yang sama dengan upload, lalu smoke test. Migrasi bersifat forward-only; gunakan pola expand/contract atau restore database.
+- Jangan mengubah `APP_KEY` saat rollback.
+- Simpan rilis APK lama dan `versionCode` sebelumnya. Jangan menghapus keystore signing APK; tanpa keystore yang sama, update APK tidak bisa dipasang di atas versi lama.
