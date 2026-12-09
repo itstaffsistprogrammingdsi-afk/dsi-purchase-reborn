@@ -26,6 +26,7 @@ const AXIS_LABELS: Record<MeasureAxis, string> = {
   width: 'Lebar',
   height: 'Tinggi',
 }
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 type PhotoValues = Partial<Record<MeasureAxis, number>>
 
@@ -49,6 +50,11 @@ function numberOrNull(value: unknown) {
 
 function round(value: number, digits = 2) {
   return Number(value.toFixed(digits))
+}
+
+function isUniqueViolation(error: unknown) {
+  const candidate = error as { code?: string; cause?: { code?: string } }
+  return candidate?.code === '23505' || candidate?.cause?.code === '23505'
 }
 
 export default class MeasurementsController {
@@ -119,16 +125,50 @@ export default class MeasurementsController {
       return response.badRequest({ message: 'Mode pengukuran tidak dikenal.' })
     }
 
-    const session = await MeasurementSession.create({
+    const rawClientId = String(request.input('clientId', '') ?? '').trim()
+    if (rawClientId && !UUID_PATTERN.test(rawClientId)) {
+      return response.badRequest({ message: 'clientId harus berupa UUID yang valid.' })
+    }
+    const clientId = rawClientId || null
+
+    if (clientId) {
+      const existing = await MeasurementSession.query()
+        .where('userId', auth.user!.id)
+        .where('clientId', clientId)
+        .first()
+      if (existing) {
+        await existing.load('photos')
+        return response.ok(this.serialize(existing))
+      }
+    }
+
+    const payload = {
       userId: auth.user!.id,
+      clientId,
       name,
       unit: unit as 'cm' | 'mm',
       mode: mode as 'reference' | 'webxr',
-      status: 'draft',
+      status: 'draft' as const,
       notes: String(request.input('notes', '') ?? '').trim() || null,
-    })
+    }
 
-    return response.created(this.serialize(session))
+    try {
+      const session = await MeasurementSession.create(payload)
+      return response.created(this.serialize(session))
+    } catch (error) {
+      // Dua tab atau retry bersamaan bisa melewati pengecekan di atas.
+      if (clientId && isUniqueViolation(error)) {
+        const existing = await MeasurementSession.query()
+          .where('userId', auth.user!.id)
+          .where('clientId', clientId)
+          .first()
+        if (existing) {
+          await existing.load('photos')
+          return response.ok(this.serialize(existing))
+        }
+      }
+      throw error
+    }
   }
 
   async update({ params, request, response, auth }: HttpContext) {

@@ -17,6 +17,7 @@ import {
   type LocalSession,
 } from '~/lib/offline/db'
 import { syncLocalSession } from '~/lib/offline/sync'
+import { classifySyncError } from '~/lib/offline/policy'
 import { useMessage } from '~/context/message_provider'
 import { getApiError } from '../purchase-ai/purchase-ai-utils'
 import { CameraCaptureModal, type CaptureResult } from './camera_capture_modal'
@@ -185,7 +186,11 @@ export function OfflineSessionWorkspace({ session, online, onClose, onChange, on
       onSynced()
       onClose()
     } catch (syncError) {
-      setError(getApiError(syncError))
+      setError(
+        classifySyncError(syncError) === 'auth'
+          ? 'Sesi login berakhir. Login ulang lalu sinkronkan lagi.'
+          : getApiError(syncError)
+      )
     } finally {
       setSyncing(false)
     }

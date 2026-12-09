@@ -85,18 +85,18 @@ P × L × T hanya lengkap jika ketiga sumbu tertutup, misalnya Depan + Kanan, De
 
 Semua endpoint memakai session login dan hanya mengakses sesi milik user.
 
-| Metode | Path                                        | Fungsi                                 |
-| ------ | ------------------------------------------- | -------------------------------------- |
-| GET    | `/api/measure/sessions`                     | daftar (pagination, `q`)               |
-| POST   | `/api/measure/sessions`                     | buat sesi                              |
-| PUT    | `/api/measure/sessions/:id`                 | ubah nama/catatan/satuan               |
-| DELETE | `/api/measure/sessions/:id`                 | hapus sesi + file                      |
-| POST   | `/api/measure/sessions/:id/photos`          | unggah/ubah foto satu sisi (multipart) |
-| DELETE | `/api/measure/sessions/:id/photos/:photoId` | hapus foto sisi                        |
-| POST   | `/api/measure/sessions/:id/complete`        | validasi & selesaikan                  |
-| POST   | `/api/measure/sessions/:id/reopen`          | buka kembali sebagai draf              |
-| GET    | `/api/measure/sessions/:id/export.json`     | unduh JSON                             |
-| GET    | `/api/measure/sessions/:id/export.csv`      | unduh CSV                              |
+| Metode | Path                                        | Fungsi                                  |
+| ------ | ------------------------------------------- | --------------------------------------- |
+| GET    | `/api/measure/sessions`                     | daftar (pagination, `q`)                |
+| POST   | `/api/measure/sessions`                     | buat sesi (idempoten dengan `clientId`) |
+| PUT    | `/api/measure/sessions/:id`                 | ubah nama/catatan/satuan                |
+| DELETE | `/api/measure/sessions/:id`                 | hapus sesi + file                       |
+| POST   | `/api/measure/sessions/:id/photos`          | unggah/ubah foto satu sisi (multipart)  |
+| DELETE | `/api/measure/sessions/:id/photos/:photoId` | hapus foto sisi                         |
+| POST   | `/api/measure/sessions/:id/complete`        | validasi & selesaikan                   |
+| POST   | `/api/measure/sessions/:id/reopen`          | buka kembali sebagai draf               |
+| GET    | `/api/measure/sessions/:id/export.json`     | unduh JSON                              |
+| GET    | `/api/measure/sessions/:id/export.csv`      | unduh CSV                               |
 
 Foto maksimal 15 MB (JPG/PNG/WebP). File disimpan di `UPLOAD_PATH` dan disajikan lewat `/uploads/*`.
 
@@ -178,6 +178,10 @@ Batas:
 - HTML/Inertia tidak di-cache (alasan privasi), jadi reload halaman saat benar-benar offline akan menampilkan `offline.html`; jangan refresh selama pengukuran offline.
 - Antrean tersimpan per browser/perangkat, tidak terenkripsi aplikasi (mengandalkan enkripsi OS). Menghapus data situs akan menghapus antrean.
 - Jika pengguna menutup tab sebelum sinkron, antrean tetap ada dan dikirim saat halaman measure dibuka lagi dengan koneksi.
+- Pembuatan sesi mengirim `clientId` (ID sesi lokal). Server mengembalikan sesi yang sama untuk `clientId` yang sama, sehingga retry tidak membuat sesi ganda.
+- Setiap item antrean memiliki status `pending`, `sending`, `failed`, `blocked_auth`, atau `blocked_dependency`. Item `complete` tidak dikirim jika masih ada foto/AR yang gagal pada sesi tersebut.
+- 401/419 menjeda antrean sampai pengguna login ulang; 5xx/429 diulang dengan backoff. Item gagal permanen harus diperbaiki atau dibuang lewat dialog **Antrean offline**.
+- Sinkronisasi sesi lokal menyimpan `serverId` dan `uploadedSides` setelah setiap langkah, sehingga percobaan berikutnya melanjutkan dari foto yang belum terunggah.
 
 ## 5. Menjalankan & menguji
 

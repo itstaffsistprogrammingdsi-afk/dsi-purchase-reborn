@@ -43,11 +43,12 @@ import {
 } from '~/lib/measure-core'
 import { useMessage } from '~/context/message_provider'
 import { getApiError } from '../purchase-ai/purchase-ai-utils'
-import { countOutbox, clearOutbox, enqueue, isNetworkError } from '~/lib/offline/db'
+import { countOutbox, clearOutbox, enqueue, isNetworkError, listOutbox } from '~/lib/offline/db'
 import { syncOutbox } from '~/lib/offline/sync'
 import { downloadAnnotatedPhoto } from './annotate'
 import { ArMeasureModal } from './ar_measure_modal'
 import { CameraCaptureModal, type CaptureResult } from './camera_capture_modal'
+import { OutboxDetails } from './outbox_details'
 import { MeasureOnboarding } from './measure_onboarding'
 import { MeasureThemeToggle } from './measure_theme'
 import {
@@ -88,6 +89,9 @@ export function MeasureSessionPage({ session }: Props) {
     typeof navigator === 'undefined' ? true : navigator.onLine
   )
   const [pending, setPending] = useState(0)
+  const [failed, setFailed] = useState(0)
+  const [queueOpen, setQueueOpen] = useState(false)
+  const [authRequired, setAuthRequired] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(null)
   const localUrlsRef = useRef<string[]>([])
@@ -138,9 +142,15 @@ export function MeasureSessionPage({ session }: Props) {
 
   const refreshPending = useCallback(async () => {
     try {
-      setPending(await countOutbox(current.id))
+      const items = await listOutbox(current.id)
+      setPending(items.length)
+      setFailed(
+        items.filter((item) => item.status === 'failed' || item.status === 'blocked_dependency')
+          .length
+      )
     } catch {
       setPending(0)
+      setFailed(0)
     }
   }, [current.id])
 
@@ -154,7 +164,10 @@ export function MeasureSessionPage({ session }: Props) {
     try {
       const result = await syncOutbox(current.id)
       setPending(result.pending)
-      if (result.errors.length) setSyncError(result.errors[0])
+      setFailed(result.failed)
+      setAuthRequired(result.authRequired)
+      if (result.authRequired) setSyncError(null)
+      else if (result.errors.length) setSyncError(result.errors[0])
       if (result.synced > 0 && result.pending === 0) {
         const { data } = await axiosIns.get<MeasurementSessionDto>(
           `/api/measure/sessions/${current.id}`
@@ -199,6 +212,7 @@ export function MeasureSessionPage({ session }: Props) {
     try {
       await clearOutbox(current.id)
       setPending(0)
+      setFailed(0)
       setSyncError(null)
       setCurrent((previous) => ({
         ...previous,
@@ -541,6 +555,11 @@ export function MeasureSessionPage({ session }: Props) {
               Sinkronkan
             </Button>
           )}
+          {failed > 0 && (
+            <Button size="small" onClick={() => setQueueOpen(true)}>
+              Periksa ({failed})
+            </Button>
+          )}
           {pending > 0 && (
             <Popconfirm
               title="Hapus antrean offline?"
@@ -556,6 +575,21 @@ export function MeasureSessionPage({ session }: Props) {
             </Popconfirm>
           )}
         </div>
+      )}
+
+      {authRequired && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="Sesi login berakhir"
+          description="Antrean tetap tersimpan di perangkat. Login ulang, lalu sinkronkan lagi."
+          action={
+            <Button size="small" onClick={() => window.location.assign('/login')}>
+              Login
+            </Button>
+          }
+        />
       )}
 
       {syncError && (
@@ -926,6 +960,16 @@ export function MeasureSessionPage({ session }: Props) {
           })
           setPending(await countOutbox(current.id))
           message.warning('Offline — hasil AR tersimpan di HP dan akan disinkronkan.')
+        }}
+      />
+
+      <OutboxDetails
+        open={queueOpen}
+        sessionId={current.id}
+        onClose={() => setQueueOpen(false)}
+        onChanged={() => {
+          void refreshPending()
+          void syncNow()
         }}
       />
 

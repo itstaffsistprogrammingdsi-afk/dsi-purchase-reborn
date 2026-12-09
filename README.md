@@ -51,6 +51,7 @@ Deployment sumopod, Nginx, systemd, dan worker ada di [`docs/DEPLOY_VPS.md`](doc
 - Catatan Android/ARCore: [`docs/ANDROID_MEASURE.md`](docs/ANDROID_MEASURE.md)
 - Catat Produk Cepat: [`docs/QUICK_CAPTURE.md`](docs/QUICK_CAPTURE.md)
 - Master barang pembanding: [`docs/MEASURE_REFERENCES.md`](docs/MEASURE_REFERENCES.md)
+- Baseline & kesiapan operasional (Fase 0): [`docs/phase-0/README.md`](docs/phase-0/README.md)
 
 ## Keamanan
 
